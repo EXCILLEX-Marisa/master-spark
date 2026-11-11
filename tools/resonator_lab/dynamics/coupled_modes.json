@@ -1,0 +1,310 @@
+{
+  "schema": 1,
+  "model": "coupled_modes",
+  "carrier_hz": 220,
+  "seed": 20261112,
+  "cases": [
+    {
+      "id": "uncoupled",
+      "sample_rate": 48000,
+      "duration_s": 3,
+      "frequencies_hz": [
+        220,
+        223
+      ],
+      "t60_s": [
+        3,
+        3
+      ],
+      "initial_amplitude": [
+        1,
+        0
+      ],
+      "coupling": {
+        "start_hz": 0,
+        "end_hz": 0,
+        "start_s": 0,
+        "duration_s": 0
+      }
+    },
+    {
+      "id": "analytic",
+      "sample_rate": 48000,
+      "duration_s": 1.5,
+      "frequencies_hz": [
+        220,
+        220
+      ],
+      "t60_s": [
+        3,
+        3
+      ],
+      "initial_amplitude": [
+        1,
+        0
+      ],
+      "coupling": {
+        "start_hz": 1,
+        "end_hz": 1,
+        "start_s": 0,
+        "duration_s": 0
+      }
+    },
+    {
+      "id": "detuned_low",
+      "sample_rate": 48000,
+      "duration_s": 1.5,
+      "frequencies_hz": [
+        220,
+        217
+      ],
+      "t60_s": [
+        3,
+        3
+      ],
+      "initial_amplitude": [
+        1,
+        0
+      ],
+      "coupling": {
+        "start_hz": 3,
+        "end_hz": 3,
+        "start_s": 0,
+        "duration_s": 0
+      }
+    },
+    {
+      "id": "detuned_high",
+      "sample_rate": 48000,
+      "duration_s": 1.5,
+      "frequencies_hz": [
+        220,
+        223
+      ],
+      "t60_s": [
+        3,
+        3
+      ],
+      "initial_amplitude": [
+        1,
+        0
+      ],
+      "coupling": {
+        "start_hz": 3,
+        "end_hz": 3,
+        "start_s": 0,
+        "duration_s": 0
+      }
+    },
+    {
+      "id": "unequal_loss",
+      "sample_rate": 48000,
+      "duration_s": 1.5,
+      "frequencies_hz": [
+        220,
+        223
+      ],
+      "t60_s": [
+        3,
+        1.5
+      ],
+      "initial_amplitude": [
+        1,
+        0
+      ],
+      "coupling": {
+        "start_hz": 3,
+        "end_hz": 3,
+        "start_s": 0,
+        "duration_s": 0
+      }
+    },
+    {
+      "id": "early",
+      "sample_rate": 48000,
+      "duration_s": 1.5,
+      "frequencies_hz": [
+        220,
+        223
+      ],
+      "t60_s": [
+        3,
+        1.5
+      ],
+      "initial_amplitude": [
+        1,
+        0
+      ],
+      "coupling": {
+        "start_hz": 0,
+        "end_hz": 3,
+        "start_s": 0.2,
+        "duration_s": 0.05
+      }
+    },
+    {
+      "id": "late",
+      "sample_rate": 48000,
+      "duration_s": 1.5,
+      "frequencies_hz": [
+        220,
+        223
+      ],
+      "t60_s": [
+        3,
+        1.5
+      ],
+      "initial_amplitude": [
+        1,
+        0
+      ],
+      "coupling": {
+        "start_hz": 0,
+        "end_hz": 3,
+        "start_s": 0.45,
+        "duration_s": 0.05
+      }
+    },
+    {
+      "id": "convergence_12000",
+      "sample_rate": 12000,
+      "duration_s": 1.5,
+      "frequencies_hz": [
+        220,
+        223
+      ],
+      "t60_s": [
+        3,
+        1.5
+      ],
+      "initial_amplitude": [
+        1,
+        0
+      ],
+      "coupling": {
+        "start_hz": 0,
+        "end_hz": 3,
+        "start_s": 0.2,
+        "duration_s": 0.05
+      }
+    },
+    {
+      "id": "convergence_24000",
+      "sample_rate": 24000,
+      "duration_s": 1.5,
+      "frequencies_hz": [
+        220,
+        223
+      ],
+      "t60_s": [
+        3,
+        1.5
+      ],
+      "initial_amplitude": [
+        1,
+        0
+      ],
+      "coupling": {
+        "start_hz": 0,
+        "end_hz": 3,
+        "start_s": 0.2,
+        "duration_s": 0.05
+      }
+    },
+    {
+      "id": "convergence_48000",
+      "sample_rate": 48000,
+      "duration_s": 1.5,
+      "frequencies_hz": [
+        220,
+        223
+      ],
+      "t60_s": [
+        3,
+        1.5
+      ],
+      "initial_amplitude": [
+        1,
+        0
+      ],
+      "coupling": {
+        "start_hz": 0,
+        "end_hz": 3,
+        "start_s": 0.2,
+        "duration_s": 0.05
+      }
+    },
+    {
+      "id": "state_a",
+      "sample_rate": 48000,
+      "duration_s": 1.5,
+      "frequencies_hz": [
+        220,
+        223
+      ],
+      "t60_s": [
+        3,
+        3
+      ],
+      "initial_amplitude": [
+        1,
+        0
+      ],
+      "coupling": {
+        "start_hz": 0,
+        "end_hz": 3,
+        "start_s": 0.2,
+        "duration_s": 0.05
+      }
+    },
+    {
+      "id": "state_ab",
+      "sample_rate": 48000,
+      "duration_s": 1.5,
+      "frequencies_hz": [
+        220,
+        223
+      ],
+      "t60_s": [
+        3,
+        3
+      ],
+      "initial_amplitude": [
+        0.8,
+        0.6
+      ],
+      "coupling": {
+        "start_hz": 0,
+        "end_hz": 3,
+        "start_s": 0.2,
+        "duration_s": 0.05
+      }
+    }
+  ],
+  "listening": [
+    "uncoupled",
+    "unequal_loss",
+    "early",
+    "late",
+    "state_a",
+    "state_ab"
+  ],
+  "host": {
+    "id": "dry_impulse",
+    "rate": 48000,
+    "block": 128,
+    "prepare": 128,
+    "seconds": 0.1,
+    "stimulus": "impulse",
+    "seed": 20261112,
+    "parameters": {
+      "blend": 0,
+      "mix": 0,
+      "outputDb": 0
+    }
+  },
+  "state_pair": [
+    "state_a",
+    "state_ab"
+  ]
+}

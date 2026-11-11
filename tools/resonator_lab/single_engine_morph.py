@@ -112,6 +112,16 @@ def audio_jobs():
              job("fast_tail", long_tail, "impulse", 4, actions=fast),
              job("kick_morph", OWNER, "drums", 4, actions=slow),
              job("pad_morph", OWNER, "music", 4, actions=slow)]
+    shimmer = {"reso_shimmer": 0, "reso_outputPosition": .35}
+    moves = [
+        {"sample": RATE * i // 4, "parameters": params}
+        for i, params in enumerate((
+            {"reso_shimmer": .5}, {"reso_shimmer": 1, "reso_outputPosition": 1},
+            {"reso_shimmer": 0}, {"reso_buzz": 0},
+            {"reso_buzz": .87, "reso_outputPosition": .14},
+        ), 1)
+    ]
+    jobs.append(job("buzz_tap_automation", {**OWNER, **shimmer}, "music", 4, actions=moves))
     return jobs
 
 
@@ -184,22 +194,73 @@ def write_listening_pair(source_a, source_b, output, name):
             "candidate_gain_db": float(20*np.log10(target/levels[1]))}
 
 
+
+def profile(host, bundle, descriptors, output, mask):
+    variants = {
+        "owner": {},
+        "no_buzz": {"reso_buzz": 0},
+        "no_even": {"reso_evenLevel": 0},
+        "no_shimmer": {"reso_shimmer": 0},
+        "no_air": {"reso_exciteAir": 0},
+        "string_loop_off": {"reso_stringLoop": 0},
+        "linear_softness": {"reso_softness": 1},
+    }
+    jobs = [job(f"m{mode}_{label}", {**OWNER, "reso_combMode": mode, **settings})
+            for mode in (0, 1, 2) for label, settings in variants.items()]
+    rounds = [
+        timing(render(host, bundle, descriptors, order, output / f"profile-{index}"))
+        for index, order in enumerate((jobs, list(reversed(jobs)), list(reversed(jobs)), jobs))
+    ]
+    measurements = {}
+    for item in jobs:
+        name = item["id"]
+        anchor_name = name.split("_", 1)[0] + "_owner"
+        times = [row[name]["median_ms"] for row in rounds]
+        paired = [elapsed / row[anchor_name]["median_ms"] for elapsed, row in zip(times, rounds)]
+        ratio = float(np.median(paired))
+        measurements[name] = {"median_ms": float(np.median(times)), "owner_ratio": ratio}
+        print(f"{name:22} {measurements[name]['median_ms']:.4f} ms ({ratio:.3f}x)", flush=True)
+    return {"affinity_mask": mask, "candidate_sha256": module_hash(bundle),
+            "method": "same-binary feature ablation with forward/reverse order",
+            "measurements": measurements, "rounds": rounds}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("host", type=Path)
     parser.add_argument("candidate", type=Path)
     parser.add_argument("output", type=Path)
     parser.add_argument("--reference", type=Path, default=REFERENCE)
-    parser.add_argument("--quick", action="store_true")
+    parser.add_argument("--against-previous", action="store_true",
+                       help="use a previous measured candidate as A for an exact DSP regression")
+    parser.add_argument("--previous-sha256", help="pin an alternate experimental A binary")
+    group = parser.add_mutually_exclusive_group()
+    group.add_argument("--quick", action="store_true")
+    group.add_argument("--profile", action="store_true",
+                       help="profile feature costs at the three candidate endpoints")
     args = parser.parse_args()
-    reference_hash = module_hash(args.reference)
-    if reference_hash != REFERENCE_HASH:
-        raise RuntimeError("The 0.6.24 reference binary hash differs")
+    if args.previous_sha256 and not args.against_previous:
+        parser.error("--previous-sha256 requires --against-previous")
+    if args.against_previous and (args.profile or args.quick):
+        parser.error("--against-previous requires the full paired and audio run")
+    if not args.profile:
+        reference_hash = module_hash(args.reference)
+        expected = REFERENCE_HASH
+        if args.against_previous:
+            baseline = Path(__file__).resolve().parents[2] / "docs/resochord_single_engine_measurements.json"
+            expected = (args.previous_sha256 or
+                        json.loads(baseline.read_text(encoding="utf-8"))["candidate_sha256"]).lower()
+        if reference_hash != expected:
+            raise RuntimeError("The selected frozen reference binary hash differs")
     output = args.output.resolve()
     output.mkdir(parents=True, exist_ok=False)
     mask = pin()
     descriptors = json.loads(Path(__file__).with_name("master_spark_0624_parameters.json")
                              .read_text(encoding="utf-8"))
+    if args.profile:
+        summary = profile(args.host.resolve(), args.candidate.resolve(), descriptors, output, mask)
+        (output / "summary.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")
+        return
     jobs = performance_jobs()
     captures = {"A": [], "B": []}
     for index, key in enumerate("AB" if args.quick else "ABBAABBA"):
@@ -218,8 +279,9 @@ def main():
     summary = dict(affinity_mask=mask, reference_sha256=reference_hash,
                    candidate_sha256=module_hash(args.candidate), quick=args.quick,
                    timing=comparison, rounds=captures,
-                   cpu_gate_pass=all(data["ratio"] <= .5 for name, data in comparison.items()
-                                     if name.startswith("s")))
+                   cpu_gate_pass=(None if args.against_previous else
+                                  all(comparison[item["id"]]["ratio"] <= .5
+                                      for item in jobs[:10])))
     if not args.quick:
         for key, bundle in (("reference", args.reference), ("candidate", args.candidate)):
             render(args.host.resolve(), bundle.resolve(), descriptors, audio_jobs(), output / key)
@@ -235,6 +297,21 @@ def main():
                                       pass_limits=abs(cents) <= 5 and decay_ratio is not None
                                       and .8 <= decay_ratio <= 1.2)
         summary["anchors"] = anchors
+        if args.against_previous:
+            # The timing runs already render the six-string owner positions
+            # and Model automation. The audio pass adds anchors and transients.
+            comparisons = [
+                (name["id"], output / "00-A", output / "01-B") for name in jobs
+            ] + [
+                (name["id"], output / "reference", output / "candidate") for name in audio_jobs()
+            ]
+            exact = {}
+            for name, left, right in comparisons:
+                rate_a, a = wavfile.read(left / f"{name}.wav")
+                rate_b, b = wavfile.read(right / f"{name}.wav")
+                exact[name] = bool(rate_a == rate_b and a.dtype == b.dtype
+                                   and a.shape == b.shape and a.tobytes() == b.tobytes())
+            summary["bit_exact_audio"] = exact
         listening = output / "listening"
         listening.mkdir()
         matches = {}
@@ -248,7 +325,8 @@ def main():
                                                  listening, name)
         summary["listening_rms_match"] = matches
     (output / "summary.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")
+    return 1 if args.against_previous and not all(summary["bit_exact_audio"].values()) else 0
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())

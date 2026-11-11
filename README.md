@@ -4,9 +4,13 @@ MASTER SPARK by EXCILLEX is a JUCE audio effect with parallel Resochord and Moda
 
 ## Resochord single-engine candidate
 
-This branch retains one shared string history per voice and channel across all Model positions. It keeps the 0.6.24 host parameter IDs and preset format. The tested VST3 passed 9 CTests and pluginval at strictness 10. Both midpoints reached the 0.50× CPU threshold and the three endpoints are still above it. See [paired timing and endpoint measurements](docs/resochord_single_engine_measurements.json). Listening sign-off is pending.
+The current development version retains one shared string history per voice and channel across all Model positions. It keeps the 0.6.24 host parameter IDs and preset format. The tested VST3 passed 9 CTests and pluginval at strictness 10. Both midpoints reached the 0.50× CPU threshold and the three endpoints are still above it. See [paired timing and endpoint measurements](docs/resochord_single_engine_measurements.json). Listening sign-off is pending. The [follow-up endpoint measurements](docs/research/results/resochord-endpoint-report.md) record two separate Buzz optimizations.
 
 The optional Windows comparison script, [single_engine_morph.py](tools/resonator_lab/single_engine_morph.py), requires Python, NumPy and SciPy. Pass the Release SingleEffectHostTest executable, candidate VST3 bundle and an unused output directory. Use --reference to select a preserved 0.6.24 bundle. The script verifies the reference hash.
+
+## Physical modeling research
+
+See the [research roadmap and experiment plans](docs/research/README.md) for the offline coupled-mode study and the longer-term development sequence.
 
 ## Build on Windows
 

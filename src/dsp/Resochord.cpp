@@ -114,12 +114,24 @@ inline float readCubic(const std::vector<float>& buffer, int relative, float fra
     if (fraction == 0.0f)
         return x0;
 
-    const int previous = centre > 0 ? centre - 1 : size - 1;
-    const int next = centre + 1 < size ? centre + 1 : 0;
-    const int nextAgain = next + 1 < size ? next + 1 : 0;
-    const float xm1 = samples[previous];
-    const float x1 = samples[next];
-    const float x2 = samples[nextAgain];
+    float xm1, x1, x2;
+    // The moving Buzz tap normally reads four contiguous samples. Resolve
+    // ring neighbours only for the three centres that touch the boundary.
+    if (centre > 0 && centre < size - 2)
+    {
+        xm1 = samples[centre - 1];
+        x1 = samples[centre + 1];
+        x2 = samples[centre + 2];
+    }
+    else
+    {
+        const int previous = centre > 0 ? centre - 1 : size - 1;
+        const int next = centre + 1 < size ? centre + 1 : 0;
+        const int nextAgain = next + 1 < size ? next + 1 : 0;
+        xm1 = samples[previous];
+        x1 = samples[next];
+        x2 = samples[nextAgain];
+    }
     const float c1 = 0.5f * (x1 - xm1);
     const float c2 = xm1 - 2.5f * x0 + 2.0f * x1 - 0.5f * x2;
     const float c3 = 0.5f * (x2 - xm1) + 1.5f * (x0 - x1);
@@ -1138,15 +1150,23 @@ float Resochord::processCombSample(CombFilter& comb, int combIdx, int channel,
         // shimmer width of Plasmonic, whose L/R strings share one phase.
         const double phase = comb.buzzPhase
             + (channel == 1 ? currentShimmer * comb.buzzPhaseOffset : 0.0);
-        // Both channels share one sine evaluation when their phases agree
-        // (Shimmer off), and the table lookup replaces a per-sample std::sin.
-        if (channel == 0 || !comb.motionCacheValid || comb.motionCachePhase != phase)
+        // Only the coincident phases with Shimmer off need a shared lookup.
+        // The decorrelated taps never consume each other's cached value.
+        float motion;
+        if (currentShimmer != 0.0f)
         {
-            comb.motionCache = buzzSine(phase);
-            comb.motionCachePhase = phase;
-            comb.motionCacheValid = channel == 0;
+            motion = buzzSine(phase);
         }
-        const float motion = comb.motionCache;
+        else
+        {
+            if (channel == 0 || !comb.motionCacheValid || comb.motionCachePhase != phase)
+            {
+                comb.motionCache = buzzSine(phase);
+                comb.motionCachePhase = phase;
+                comb.motionCacheValid = channel == 0;
+            }
+            motion = comb.motionCache;
+        }
         float tapFrac = std::fabs(0.5f - (0.5f + motion) * amp);
         if (experimentalPickupLimit_)
         {

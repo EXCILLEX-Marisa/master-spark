@@ -1,0 +1,123 @@
+{
+  "hashes": {
+    "energy_coupling.json": "b98daa43cd15a42f1473c535564dd7b5609b9ad092830f2d2730734fd10de8f8",
+    "energy_coupling.py": "ada9b23b24bccb5929c7e1de1695981a11548729d545550d35655d1b1331c693",
+    "energy_coupling_reference.m": "cac0214a1e797563fada062379cb5d545347b4e57af16e6304478f4806851e2e",
+    "run.py": "9de94db96400a24363ca2a6e986a78797e420821f42eeadbbdb052d19cc2a2b4"
+  },
+  "matlab": "25.2.0.2998904 (R2025b)",
+  "python": "3.13.3",
+  "numpy": "2.5.3",
+  "scipy": "1.18.1",
+  "data_class": "synthetic internal state",
+  "cases": {
+    "train_0": {
+      "max_independent_state_error": 3.7636560534792807e-14,
+      "max_unforced_energy_increase": 0.0,
+      "max_analytic_b_error": 1.213473765915296e-13
+    },
+    "train_1": {
+      "max_independent_state_error": 1.167399510393352e-13,
+      "max_unforced_energy_increase": 0.0,
+      "max_analytic_b_error": 1.197930643570544e-13
+    },
+    "train_2": {
+      "max_independent_state_error": 1.0041412146222228e-12,
+      "max_unforced_energy_increase": 0.0,
+      "max_analytic_b_error": 8.589240430012524e-13
+    },
+    "hold_0": {
+      "max_independent_state_error": 6.38378239159465e-15,
+      "max_unforced_energy_increase": 0.0,
+      "max_analytic_b_error": 3.186340080674199e-14
+    },
+    "hold_1": {
+      "max_independent_state_error": 1.5631593242027009e-13,
+      "max_unforced_energy_increase": 0.0,
+      "max_analytic_b_error": 2.707833957060757e-13
+    },
+    "hold_2": {
+      "max_independent_state_error": 1.29396493520062e-13,
+      "max_unforced_energy_increase": 0.0,
+      "max_analytic_b_error": 2.148281552649678e-13
+    },
+    "hold_3": {
+      "max_independent_state_error": 3.4350300381902343e-13,
+      "max_unforced_energy_increase": 0.0,
+      "max_analytic_b_error": 3.007594173709549e-13
+    },
+    "unequal_detuned": {
+      "max_independent_state_error": 7.244083684379964e-13,
+      "max_unforced_energy_increase": 0.0
+    },
+    "second_hit": {
+      "max_independent_state_error": 7.244083684379964e-13,
+      "max_unforced_energy_increase": 0.0
+    },
+    "linear_limit": {
+      "max_independent_state_error": 6.918077222195507e-15,
+      "max_unforced_energy_increase": 0.0,
+      "max_analytic_b_error": 1.3010426069826053e-15
+    }
+  },
+  "frozen_fit": {
+    "g0_hz": 1.0001652236809377,
+    "delta_hz": 2.0002956622065886,
+    "es": 0.25014583602029233,
+    "fixed_coupling_hz": 2.036816566696397,
+    "jacobian_condition": 24.662340277935858
+  },
+  "holdout": {
+    "hold_0": {
+      "dynamic_rmse": 1.9366740405588335e-05,
+      "fixed_rmse": 0.10020902936622313,
+      "ratio": 0.000193263426739828,
+      "reference_first_peak_s": 0.16702083333333334,
+      "dynamic_first_peak_error_s": 0.0,
+      "fixed_first_peak_error_s": 0.0581875
+    },
+    "hold_1": {
+      "dynamic_rmse": 4.7736708499713445e-06,
+      "fixed_rmse": 0.050911818433236576,
+      "ratio": 9.376351104471583e-05,
+      "reference_first_peak_s": 0.11614583333333334,
+      "dynamic_first_peak_error_s": 0.0,
+      "fixed_first_peak_error_s": 0.0073124999999999996
+    },
+    "hold_2": {
+      "dynamic_rmse": 1.2485772526028668e-05,
+      "fixed_rmse": 0.032821678347174525,
+      "ratio": 0.00038041237239482955,
+      "reference_first_peak_s": 0.09566666666666666,
+      "dynamic_first_peak_error_s": 0.0,
+      "fixed_first_peak_error_s": 0.013166666666666674
+    },
+    "hold_3": {
+      "dynamic_rmse": 3.13763040629974e-05,
+      "fixed_rmse": 0.07512553459868164,
+      "ratio": 0.0004176516577300738,
+      "reference_first_peak_s": 0.08591666666666667,
+      "dynamic_first_peak_error_s": 0.0,
+      "fixed_first_peak_error_s": 0.02291666666666667
+    }
+  },
+  "stress_holdout": {
+    "unequal_detuned": {
+      "dynamic_rmse": 5.234914254967632e-06,
+      "fixed_rmse": 0.014657075700097107,
+      "ratio": 0.0003571595290957629
+    },
+    "second_hit": {
+      "dynamic_rmse": 5.486205380772089e-06,
+      "fixed_rmse": 0.015231767815276848,
+      "ratio": 0.00036018178896277857
+    }
+  },
+  "gates": {
+    "independent_states": true,
+    "energy": true,
+    "analytic": true,
+    "synthetic_holdout": true,
+    "synthetic_stress_holdout": true
+  }
+}

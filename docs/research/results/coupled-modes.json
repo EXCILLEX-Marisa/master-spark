@@ -1,0 +1,198 @@
+{
+  "git_head": "51b4bd767eff5020b21a8403c784eb143c7afec3",
+  "worktree_status": [
+    "M CMakeLists.txt",
+    " M README.md",
+    " M src/dsp/Resochord.cpp",
+    " M tools/resonator_lab/single_engine_morph.py",
+    "?? docs/research/01-experiment-baseline.md",
+    "?? docs/research/02-resochord-endpoint-cpu.md",
+    "?? docs/research/03-passive-coupled-modes.md",
+    "?? docs/research/04-modal-calibration.md",
+    "?? docs/research/05-energy-dependent-coupling.md",
+    "?? docs/research/06-duffing-and-loss.md",
+    "?? docs/research/07-fput-chain.md",
+    "?? docs/research/08-grid-continuum.md",
+    "?? docs/research/09-kerr-qnm.md",
+    "?? docs/research/10-ssh-topological-resonance.md",
+    "?? docs/research/11-synchrony-chaos-noise.md",
+    "?? docs/research/12-avoided-crossing-open-systems.md",
+    "?? docs/research/README.md",
+    "?? docs/research/passive-coupled-modes-manuscript.md",
+    "?? tools/resonator_lab/dynamics/README.md",
+    "?? tools/resonator_lab/dynamics/coupled_modes.cpp",
+    "?? tools/resonator_lab/dynamics/coupled_modes.json",
+    "?? tools/resonator_lab/dynamics/coupled_modes_reference.m",
+    "?? tools/resonator_lab/dynamics/energy_coupling.json",
+    "?? tools/resonator_lab/dynamics/energy_coupling.py",
+    "?? tools/resonator_lab/dynamics/energy_coupling_reference.m",
+    "?? tools/resonator_lab/dynamics/run.py"
+  ],
+  "hashes": {
+    "experiment.json": "f2f20ad5c2c0e59d97b38b6326dde71483e5a671b6ebcf68feeafbb3feaad50e",
+    "ResonatorDynamicsLab.exe": "8d7a40b9b5f5752b67d0c104c7791d82df5cad0591520ae2aa5035472b194d5c",
+    "SingleEffectHostTest.exe": "b5a9bb67df62cc040c8045f224822908eadc040c1731dc3022f743f09b4b881e",
+    "run.py": "9de94db96400a24363ca2a6e986a78797e420821f42eeadbbdb052d19cc2a2b4",
+    "coupled_modes.cpp": "ce977c68f8b18f4435176f364b5f14faca65cd88b902a814781f450589eabcde",
+    "coupled_modes_reference.m": "4f52534e457e0278307c716dc2ac54710522245bac2895fad22a2a1216bcdeae",
+    "single_engine_morph.py": "91b2ffceb506f8dce423a4500a75382225acb05e62aaf3fa1edd70f78a534ff6",
+    "master_spark_0624_parameters.json": "ebcd79f5b7c822af45ef08c16907f96c0162e25cc758b7dfd3f6b293f5b793de"
+  },
+  "reference_vst3_sha256": "62461e292ac2a72097379e2f3140a606329da667004c8b4bf7f211f670a91048",
+  "tools": {
+    "matlab": "25.2.0.2998904 (R2025b)",
+    "python": "3.13.3",
+    "numpy": "2.5.3",
+    "scipy": "1.18.1"
+  },
+  "cases": {
+    "uncoupled": {
+      "matlab_vs_scipy_max_state_error": 1.3877787807814457e-14,
+      "cpp_vs_matlab_discrete_max_state_error": 2.2709611968707577e-13,
+      "cpp_vs_continuous_max_state_error": 6.346034808757395e-13,
+      "max_positive_energy_step": 0.0,
+      "peak_mode_b_energy": 0.0,
+      "offline_median_ns_per_sample": 8.618055555555555
+    },
+    "analytic": {
+      "matlab_vs_scipy_max_state_error": 6.918077222195507e-15,
+      "cpp_vs_matlab_discrete_max_state_error": 3.8413716652030416e-14,
+      "cpp_vs_continuous_max_state_error": 5.521694212973216e-13,
+      "max_positive_energy_step": 0.0,
+      "peak_mode_b_energy": 0.3606493325417518,
+      "offline_median_ns_per_sample": 8.593055555555555
+    },
+    "detuned_low": {
+      "matlab_vs_scipy_max_state_error": 6.515661072919579e-13,
+      "cpp_vs_matlab_discrete_max_state_error": 2.188385416685859e-13,
+      "cpp_vs_continuous_max_state_error": 1.1259584983686865e-12,
+      "max_positive_energy_step": 0.0,
+      "peak_mode_b_energy": 0.5743716278507696,
+      "offline_median_ns_per_sample": 8.606944444444444
+    },
+    "detuned_high": {
+      "matlab_vs_scipy_max_state_error": 6.515661072919579e-13,
+      "cpp_vs_matlab_discrete_max_state_error": 2.188385416685859e-13,
+      "cpp_vs_continuous_max_state_error": 1.1259584983686865e-12,
+      "max_positive_energy_step": 0.0,
+      "peak_mode_b_energy": 0.5743716278507696,
+      "offline_median_ns_per_sample": 8.625
+    },
+    "unequal_loss": {
+      "matlab_vs_scipy_max_state_error": 6.598658115499822e-13,
+      "cpp_vs_matlab_discrete_max_state_error": 1.3641011403218332e-13,
+      "cpp_vs_continuous_max_state_error": 2.2913179673724796e-09,
+      "max_positive_energy_step": 0.0,
+      "peak_mode_b_energy": 0.4922259720870438,
+      "offline_median_ns_per_sample": 8.619444444444444
+    },
+    "early": {
+      "matlab_vs_scipy_max_state_error": 1.154757103462438e-12,
+      "cpp_vs_matlab_discrete_max_state_error": 1.9109737797645367e-13,
+      "cpp_vs_continuous_max_state_error": 6.97813481629313e-09,
+      "max_positive_energy_step": 0.0,
+      "peak_mode_b_energy": 0.17084492995784714,
+      "offline_median_ns_per_sample": 9.241666666666667
+    },
+    "late": {
+      "matlab_vs_scipy_max_state_error": 3.274981816992313e-10,
+      "cpp_vs_matlab_discrete_max_state_error": 2.2709611968707577e-13,
+      "cpp_vs_continuous_max_state_error": 3.92405917549922e-09,
+      "max_positive_energy_step": 0.0,
+      "peak_mode_b_energy": 0.05402591053597861,
+      "offline_median_ns_per_sample": 9.3125
+    },
+    "convergence_12000": {
+      "matlab_vs_scipy_max_state_error": 1.1547376588226697e-12,
+      "cpp_vs_matlab_discrete_max_state_error": 3.958167938604952e-14,
+      "cpp_vs_continuous_max_state_error": 1.116512023252178e-07,
+      "max_positive_energy_step": 0.0,
+      "peak_mode_b_energy": 0.17084487340245436,
+      "offline_median_ns_per_sample": 9.255555555555556
+    },
+    "convergence_24000": {
+      "matlab_vs_scipy_max_state_error": 1.1547376588226697e-12,
+      "cpp_vs_matlab_discrete_max_state_error": 6.539213615043233e-13,
+      "cpp_vs_continuous_max_state_error": 2.791267619134585e-08,
+      "max_positive_energy_step": 0.0,
+      "peak_mode_b_energy": 0.17084490089268667,
+      "offline_median_ns_per_sample": 9.238888888888889
+    },
+    "convergence_48000": {
+      "matlab_vs_scipy_max_state_error": 1.154757103462438e-12,
+      "cpp_vs_matlab_discrete_max_state_error": 1.9109737797645367e-13,
+      "cpp_vs_continuous_max_state_error": 6.97813481629313e-09,
+      "max_positive_energy_step": 0.0,
+      "peak_mode_b_energy": 0.17084492995784714,
+      "offline_median_ns_per_sample": 9.23611111111111
+    },
+    "state_a": {
+      "matlab_vs_scipy_max_state_error": 1.5108160083202593e-12,
+      "cpp_vs_matlab_discrete_max_state_error": 2.0746076875751354e-13,
+      "cpp_vs_continuous_max_state_error": 6.727621826169811e-09,
+      "max_positive_energy_step": 0.0,
+      "peak_mode_b_energy": 0.19933349765299463,
+      "offline_median_ns_per_sample": 9.194444444444445
+    },
+    "state_ab": {
+      "matlab_vs_scipy_max_state_error": 2.2918504065355588e-11,
+      "cpp_vs_matlab_discrete_max_state_error": 1.9442734484357936e-13,
+      "cpp_vs_continuous_max_state_error": 5.844854489393154e-09,
+      "max_positive_energy_step": 0.0,
+      "peak_mode_b_energy": 0.36,
+      "offline_median_ns_per_sample": 9.251388888888888
+    }
+  },
+  "analytic": {
+    "max_b_energy_error": 5.53335155473178e-13,
+    "b_energy_at_250ms": 0.3162277660173907
+  },
+  "calibration": {
+    "frequency_hz": 219.99999998309846,
+    "t60_s": 3.000000000005155,
+    "initial_a_energy": 1.0,
+    "initial_b_energy": 0.0
+  },
+  "convergence": {
+    "state_errors": [
+      1.116512023252178e-07,
+      2.791267619134585e-08,
+      6.97813481629313e-09
+    ],
+    "orders": [
+      2.0000064292071214,
+      2.0000070771858063
+    ]
+  },
+  "state_control": {
+    "energy_difference_at_gesture": 9.89763826453327e-14,
+    "max_b_fraction_difference": 0.5445574615691209
+  },
+  "host_calibration": {
+    "bit_exact": true,
+    "sample_rate_hz": 48000,
+    "reported_latency_samples": 0
+  },
+  "listening": {
+    "window_s": 1.5,
+    "target_rms": 0.08,
+    "gain_db": {
+      "uncoupled": -10.530614454387063,
+      "unequal_loss": -6.319687372648106,
+      "early": -9.414852270791945,
+      "late": -10.210834723863844,
+      "state_a": -9.813877484401019,
+      "state_ab": -9.785667576543432
+    }
+  },
+  "gates": {
+    "independent_continuous": true,
+    "independent_discrete": true,
+    "unforced_energy": true,
+    "closed_form": true,
+    "measurement": true,
+    "step_convergence": true,
+    "state_control": true,
+    "vst3_alignment": true
+  }
+}

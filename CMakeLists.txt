@@ -75,6 +75,9 @@ target_compile_definitions(MiawyResonator PUBLIC
 target_link_libraries(MiawyResonator PRIVATE MiawyResonatorAssets juce::juce_audio_utils
     juce::juce_recommended_config_flags juce::juce_recommended_warning_flags)
 if(BUILD_TESTING)
+    add_executable(ResonatorDynamicsLab tools/resonator_lab/dynamics/coupled_modes.cpp)
+    target_compile_definitions(ResonatorDynamicsLab PRIVATE JUCE_USE_CURL=0)
+    target_link_libraries(ResonatorDynamicsLab PRIVATE juce::juce_core juce::juce_recommended_config_flags)
     add_executable(ResonatorCpuSoak tools/resonator_lab/cpu_soak.cpp)
     add_executable(ResonatorEngineCpuAblation tools/resonator_lab/engine_cpu_ablation.cpp
         src/dsp/Resochord.cpp src/dsp/EffectProcessor.cpp src/dsp/ScaleQuantizer.cpp)

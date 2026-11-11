@@ -1,0 +1,251 @@
+{
+  "schema": 1,
+  "model": "energy_coupling",
+  "sample_rate": 48000,
+  "duration_s": 1.5,
+  "carrier_hz": 220,
+  "seed": 20261112,
+  "training_noise_sigma": 0.0002,
+  "cases": [
+    {
+      "id": "train_0",
+      "role": "train",
+      "initial_amplitude": [
+        0.35,
+        0
+      ],
+      "frequencies_hz": [
+        220,
+        220
+      ],
+      "t60_s": [
+        3,
+        3
+      ],
+      "g0_hz": 1,
+      "delta_hz": 2,
+      "es": 0.25,
+      "kick_sample": -1,
+      "kick_amplitude": [
+        0,
+        0
+      ]
+    },
+    {
+      "id": "train_1",
+      "role": "train",
+      "initial_amplitude": [
+        0.65,
+        0
+      ],
+      "frequencies_hz": [
+        220,
+        220
+      ],
+      "t60_s": [
+        3,
+        3
+      ],
+      "g0_hz": 1,
+      "delta_hz": 2,
+      "es": 0.25,
+      "kick_sample": -1,
+      "kick_amplitude": [
+        0,
+        0
+      ]
+    },
+    {
+      "id": "train_2",
+      "role": "train",
+      "initial_amplitude": [
+        1,
+        0
+      ],
+      "frequencies_hz": [
+        220,
+        220
+      ],
+      "t60_s": [
+        3,
+        3
+      ],
+      "g0_hz": 1,
+      "delta_hz": 2,
+      "es": 0.25,
+      "kick_sample": -1,
+      "kick_amplitude": [
+        0,
+        0
+      ]
+    },
+    {
+      "id": "hold_0",
+      "role": "holdout",
+      "initial_amplitude": [
+        0.2,
+        0
+      ],
+      "frequencies_hz": [
+        220,
+        220
+      ],
+      "t60_s": [
+        3,
+        3
+      ],
+      "g0_hz": 1,
+      "delta_hz": 2,
+      "es": 0.25,
+      "kick_sample": -1,
+      "kick_amplitude": [
+        0,
+        0
+      ]
+    },
+    {
+      "id": "hold_1",
+      "role": "holdout",
+      "initial_amplitude": [
+        0.5,
+        0
+      ],
+      "frequencies_hz": [
+        220,
+        220
+      ],
+      "t60_s": [
+        3,
+        3
+      ],
+      "g0_hz": 1,
+      "delta_hz": 2,
+      "es": 0.25,
+      "kick_sample": -1,
+      "kick_amplitude": [
+        0,
+        0
+      ]
+    },
+    {
+      "id": "hold_2",
+      "role": "holdout",
+      "initial_amplitude": [
+        0.8,
+        0
+      ],
+      "frequencies_hz": [
+        220,
+        220
+      ],
+      "t60_s": [
+        3,
+        3
+      ],
+      "g0_hz": 1,
+      "delta_hz": 2,
+      "es": 0.25,
+      "kick_sample": -1,
+      "kick_amplitude": [
+        0,
+        0
+      ]
+    },
+    {
+      "id": "hold_3",
+      "role": "holdout",
+      "initial_amplitude": [
+        1.2,
+        0
+      ],
+      "frequencies_hz": [
+        220,
+        220
+      ],
+      "t60_s": [
+        3,
+        3
+      ],
+      "g0_hz": 1,
+      "delta_hz": 2,
+      "es": 0.25,
+      "kick_sample": -1,
+      "kick_amplitude": [
+        0,
+        0
+      ]
+    },
+    {
+      "id": "unequal_detuned",
+      "role": "stress",
+      "initial_amplitude": [
+        0.8,
+        0
+      ],
+      "frequencies_hz": [
+        220,
+        223
+      ],
+      "t60_s": [
+        3,
+        1.5
+      ],
+      "g0_hz": 1,
+      "delta_hz": 2,
+      "es": 0.25,
+      "kick_sample": -1,
+      "kick_amplitude": [
+        0,
+        0
+      ]
+    },
+    {
+      "id": "second_hit",
+      "role": "stress",
+      "initial_amplitude": [
+        0.8,
+        0
+      ],
+      "frequencies_hz": [
+        220,
+        217
+      ],
+      "t60_s": [
+        3,
+        1.5
+      ],
+      "g0_hz": 1,
+      "delta_hz": 2,
+      "es": 0.25,
+      "kick_sample": 15840,
+      "kick_amplitude": [
+        0.32,
+        -0.1
+      ]
+    },
+    {
+      "id": "linear_limit",
+      "role": "limit",
+      "initial_amplitude": [
+        1,
+        0
+      ],
+      "frequencies_hz": [
+        220,
+        220
+      ],
+      "t60_s": [
+        3,
+        3
+      ],
+      "g0_hz": 1,
+      "delta_hz": 0,
+      "es": 0.25,
+      "kick_sample": -1,
+      "kick_amplitude": [
+        0,
+        0
+      ]
+    }
+  ]
+}
