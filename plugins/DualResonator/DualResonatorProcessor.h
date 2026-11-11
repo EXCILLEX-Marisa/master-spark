@@ -1,0 +1,119 @@
+#pragma once
+
+#include <juce_audio_utils/juce_audio_utils.h>
+#include "dsp/Resochord.h"
+#include "dsp/ModalSynth.h"
+#include "dsp/OutputLimiter.h"
+#include <algorithm>
+#include <array>
+#include <atomic>
+#include <cmath>
+
+/** One plugin owns both engines. They receive the same input and MIDI, and
+    always keep running, even at a Blend endpoint. APVTS owns parameters;
+    cached atomic pointers are non-owning and stable for this object's lifetime. */
+class DualResonatorProcessor final : public juce::AudioProcessor
+{
+public:
+    static constexpr float resochordInputGain = .25f;
+    DualResonatorProcessor();
+    const juce::String getName() const override { return JucePlugin_Name; }
+    void prepareToPlay(double, int) override;
+    void releaseResources() override {}
+    void reset() override;
+    bool isBusesLayoutSupported(const BusesLayout&) const override;
+    void processBlock(juce::AudioBuffer<float>&, juce::MidiBuffer&) override;
+    void processBlockBypassed(juce::AudioBuffer<float>&, juce::MidiBuffer&) override;
+    bool acceptsMidi() const override { return true; }
+    bool producesMidi() const override { return false; }
+    bool isMidiEffect() const override { return false; }
+    // Host bounce sizing: floor 60 s keeps the ModalSynth Freeze regime
+    // covered without per-block oscillation, the ceiling tracks the loudest
+    // enabled Resochord string (bounded at 120 s inside the engine).
+    double getTailLengthSeconds() const override
+    {
+        return (double) std::ceil(std::max({resochord_.getTailTimeSeconds(),
+            negative_.getTailTimeSeconds(), dispersion_.getTailTimeSeconds(), 60.0f}));
+    }
+    bool hasEditor() const override { return true; }
+    juce::AudioProcessorEditor* createEditor() override;
+    int getNumPrograms() override { return 1; }
+    int getCurrentProgram() override { return 0; }
+    void setCurrentProgram(int) override {}
+    const juce::String getProgramName(int) override { return {}; }
+    void changeProgramName(int, const juce::String&) override {}
+    void getStateInformation(juce::MemoryBlock&) override;
+    void setStateInformation(const void*, int) override;
+    static constexpr int editorWidth = 1080, editorHeight = 720;
+    struct EditorPreferences { int skin = 0, width = editorWidth, height = editorHeight; };
+    EditorPreferences getEditorPreferences() const noexcept;
+    void setEditorPreferences(EditorPreferences, bool notifyHost = true);
+    void getPresetInformation(juce::MemoryBlock&);
+    bool setPresetInformation(const void*, int);
+    juce::AudioProcessorParameter* getBypassParameter() const override;
+
+    static juce::Identifier stateType() { return "MiawyResonatorState"; }
+
+    // UI readout: each string's effective frequency, written relaxed on the
+    // audio thread once per block, read from the timer-driven editor.
+    float getStringHz(int combIndex) const
+    {
+        return (combIndex >= 0 && combIndex < 6)
+            ? uiStringHz_[(size_t) combIndex].load(std::memory_order_relaxed) : 0.0f;
+    }
+    static juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout();
+    juce::AudioProcessorValueTreeState apvts;
+
+private:
+    bool restoreState(const void*, int, bool restoreEditor);
+    std::atomic<int> editorSkin_ {0}, editorWidth_ {editorWidth}, editorHeight_ {editorHeight};
+    // Each product adapter binds only its engine's parameters once. There is
+    // no String construction or APVTS lookup inside the audio callback.
+    void cacheResochordParameters();
+    void cacheModalParameters();
+    void syncResochordParameters();
+    void syncResochordParameters(Resochord& engine, Resochord::CombMode mode);
+    void syncModalParameters();
+    float resochordValue(size_t index) const noexcept { return resochordParameters_[index]->load(std::memory_order_relaxed); }
+    float modalValue(size_t index) const noexcept { return modalParameters_[index]->load(std::memory_order_relaxed); }
+    std::array<std::atomic<float>*, 80> resochordParameters_ {};
+    std::array<std::atomic<float>*, 40> modalParameters_ {};
+    std::atomic<float>* blendParameter_ = nullptr;
+    std::atomic<float>* mixParameter_ = nullptr;
+    std::atomic<float>* outputParameter_ = nullptr;
+    std::atomic<float>* bypassParameter_ = nullptr;
+    std::atomic<float>* modelPositionParameter_ = nullptr;
+    std::atomic<float>* limiterParameter_ = nullptr;
+    OutputLimiter limiter_;
+    std::atomic<bool> resetRequested_ { false };
+    Resochord resochord_;
+    // Independent, always-running loops retain their tails during model morphs.
+    // All delay and work buffers are allocated in prepareToPlay, not process.
+    Resochord negative_, dispersion_;
+    ModalSynth modal_;
+    std::array<std::atomic<float>, 6> uiStringHz_ {};
+    juce::AudioBuffer<float> resochordWet_, modalWet_;
+    juce::AudioBuffer<float> negativeWet_, dispersionWet_;
+    juce::MidiBuffer resochordMidi_, modalMidi_;
+    juce::SmoothedValue<float> modelPosition_ { 0.0f };
+    juce::SmoothedValue<float> blend_ { 0.5f }, mix_ { 0.5f };
+    juce::SmoothedValue<float> outputGain_ { 1.0f }, bypassMix_ { 1.0f };
+    int capacity_ = 0;
+    // 0.6.22 mode-morph dormancy: engines whose convex mode weight stays
+    // below epsilon are skipped; after this many consecutive idle blocks a
+    // frozen engine is cleared so a much-later morph cannot resurrect a
+    // stale tail. Short excursions keep their state for seamless morph-back.
+    int idleResetBlocks_ = 1;
+    int harmonicIdleBlocks_ = 0, negativeIdleBlocks_ = 0, dispersionIdleBlocks_ = 0;
+    void process(juce::AudioBuffer<float>&, juce::MidiBuffer&, bool hostBypassed);
+    void clearMidiState() noexcept;
+    friend struct ResonatorMaturityAccess;
+    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(DualResonatorProcessor)
+};
+
+namespace dualresonator
+{
+void addResochordParameters(std::vector<std::unique_ptr<juce::RangedAudioParameter>>&);
+void addModalParameters(std::vector<std::unique_ptr<juce::RangedAudioParameter>>&);
+void addResochordEnhancements(std::vector<std::unique_ptr<juce::RangedAudioParameter>>&);
+}

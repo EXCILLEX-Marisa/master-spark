@@ -1,0 +1,20 @@
+{
+  "capturedFrom": "Miawy Resonator 0.4.0 before string-detail DSP edits",
+  "fixtures": [
+    {
+      "path": "legacy-44100.f32",
+      "bytes": 32768,
+      "sha256": "35F0BC7026105B13E5DA66B7E6123C28CC1D0DC5E4254780EEFFB2099A4580E2"
+    },
+    {
+      "path": "legacy-48000.f32",
+      "bytes": 32768,
+      "sha256": "118EC788DC44E82D5F9F16090058505A0D79F6F0B10E0132F5D539A321A1C255"
+    },
+    {
+      "path": "legacy-96000.f32",
+      "bytes": 32768,
+      "sha256": "9757A57D787A0A2EA8C539778C317D3AEFEE221A601C7C3D1A55044B474DAB3A"
+    }
+  ]
+}

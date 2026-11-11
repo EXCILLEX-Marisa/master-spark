@@ -1,0 +1,11 @@
+/build/
+/dist/
+/artifacts/
+/backups/
+/packages/
+.vs/
+.vscode/
+__pycache__/
+.venv/
+*.user
+*.suo

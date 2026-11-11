@@ -1,0 +1,389 @@
+{
+  "Silver_Strings": {
+    "parameters": {
+      "blend": 0,
+      "reso_buzz": 0.3,
+      "reso_shimmer": 0.2,
+      "reso_exciteAir": 0.35
+    },
+    "recommendedInput": "pluck",
+    "purpose": "Bright string sustain; audition fatigue, pitch and mono fold",
+    "expectedAudibleTarget": "Bright string sustain; audition fatigue, pitch and mono fold",
+    "pitchAndScale": {
+      "reso_c1Freq": 261.6000061035156,
+      "reso_c2Freq": 329.6000061035156,
+      "reso_c3Freq": 392.0,
+      "reso_c4Freq": 493.8999938964844,
+      "reso_c5Freq": 587.2999877929688,
+      "reso_c6Freq": 698.5,
+      "reso_scMode": 0.0,
+      "reso_scRoot": 0.0,
+      "reso_scType": 0.0,
+      "modal_freq": 220.0,
+      "modal_scMode": 0.0,
+      "modal_scRoot": 0.0,
+      "modal_scType": 0.0
+    },
+    "cpuClass": "High: three always-running string banks plus body; see measured callback",
+    "measuredCpu48k128": {
+      "meanMs": 0.3606708036469562,
+      "medianMs": 0.335700005292892,
+      "p95Ms": 0.6135149985551837,
+      "p99Ms": 0.8019219848513602,
+      "maximumMs": 0.99099999666214
+    },
+    "enhancedDistortionAllowed": true,
+    "strongInharmonicityAllowed": false,
+    "category": "physical-inspired, not measured instrument replica",
+    "listeningApproval": "PENDING"
+  },
+  "Warm_Wood_Body": {
+    "parameters": {
+      "routing": 1,
+      "bodyGain": 0.55,
+      "modal_mat": 1,
+      "modal_decay": 0.6,
+      "modal_bright": 0.4
+    },
+    "recommendedInput": "pluck",
+    "purpose": "Pitched strings into short warm feedforward body; audition low-mid clarity",
+    "expectedAudibleTarget": "Pitched strings into short warm feedforward body; audition low-mid clarity",
+    "pitchAndScale": {
+      "reso_c1Freq": 261.6000061035156,
+      "reso_c2Freq": 329.6000061035156,
+      "reso_c3Freq": 392.0,
+      "reso_c4Freq": 493.8999938964844,
+      "reso_c5Freq": 587.2999877929688,
+      "reso_c6Freq": 698.5,
+      "reso_scMode": 0.0,
+      "reso_scRoot": 0.0,
+      "reso_scType": 0.0,
+      "modal_freq": 220.0,
+      "modal_scMode": 0.0,
+      "modal_scRoot": 0.0,
+      "modal_scType": 0.0
+    },
+    "cpuClass": "High: three always-running string banks plus body; see measured callback",
+    "measuredCpu48k128": {
+      "meanMs": 0.2530615177936852,
+      "medianMs": 0.230599999427795,
+      "p95Ms": 0.4653649941086764,
+      "p99Ms": 0.6449350121617322,
+      "maximumMs": 0.80349999666214
+    },
+    "enhancedDistortionAllowed": false,
+    "strongInharmonicityAllowed": false,
+    "category": "physical-inspired, not measured instrument replica",
+    "listeningApproval": "PENDING"
+  },
+  "Bowed_Resonance": {
+    "parameters": {
+      "blend": 0,
+      "reso_bow": 0.2,
+      "reso_bowPressure": 0.35,
+      "reso_c1Fb": 0.85
+    },
+    "recommendedInput": "soft-hit",
+    "purpose": "Sustained bowed string texture; audition pressure dynamics and release",
+    "expectedAudibleTarget": "Sustained bowed string texture; audition pressure dynamics and release",
+    "pitchAndScale": {
+      "reso_c1Freq": 261.6000061035156,
+      "reso_c2Freq": 329.6000061035156,
+      "reso_c3Freq": 392.0,
+      "reso_c4Freq": 493.8999938964844,
+      "reso_c5Freq": 587.2999877929688,
+      "reso_c6Freq": 698.5,
+      "reso_scMode": 0.0,
+      "reso_scRoot": 0.0,
+      "reso_scType": 0.0,
+      "modal_freq": 220.0,
+      "modal_scMode": 0.0,
+      "modal_scRoot": 0.0,
+      "modal_scType": 0.0
+    },
+    "cpuClass": "High: three always-running string banks plus body; see measured callback",
+    "measuredCpu48k128": {
+      "meanMs": 0.23360598253618395,
+      "medianMs": 0.215900003910065,
+      "p95Ms": 0.3474999979138371,
+      "p99Ms": 0.5944590070843698,
+      "maximumMs": 0.750099986791611
+    },
+    "enhancedDistortionAllowed": true,
+    "strongInharmonicityAllowed": false,
+    "category": "physical-inspired, not measured instrument replica",
+    "listeningApproval": "PENDING"
+  },
+  "Glass_Halo": {
+    "parameters": {
+      "blend": 0.8,
+      "modal_mat": 2,
+      "modal_shape": 4,
+      "modal_decay": 2.5,
+      "modal_bright": 0.8
+    },
+    "recommendedInput": "noise-hit",
+    "purpose": "Clear inharmonic upper layer; audition narrow peaks and tail brightness",
+    "expectedAudibleTarget": "Clear inharmonic upper layer; audition narrow peaks and tail brightness",
+    "pitchAndScale": {
+      "reso_c1Freq": 261.6000061035156,
+      "reso_c2Freq": 329.6000061035156,
+      "reso_c3Freq": 392.0,
+      "reso_c4Freq": 493.8999938964844,
+      "reso_c5Freq": 587.2999877929688,
+      "reso_c6Freq": 698.5,
+      "reso_scMode": 0.0,
+      "reso_scRoot": 0.0,
+      "reso_scType": 0.0,
+      "modal_freq": 220.0,
+      "modal_scMode": 0.0,
+      "modal_scRoot": 0.0,
+      "modal_scType": 0.0
+    },
+    "cpuClass": "High: three always-running string banks plus body; see measured callback",
+    "measuredCpu48k128": {
+      "meanMs": 0.2205749553628266,
+      "medianMs": 0.2065500020980835,
+      "p95Ms": 0.3650300085544583,
+      "p99Ms": 0.5487890055775646,
+      "maximumMs": 0.688299983739853
+    },
+    "enhancedDistortionAllowed": false,
+    "strongInharmonicityAllowed": true,
+    "category": "physical-inspired, not measured instrument replica",
+    "listeningApproval": "PENDING"
+  },
+  "Dark_Metallic_Gong": {
+    "parameters": {
+      "blend": 0.9,
+      "modal_shape": 3,
+      "modal_mat": 0,
+      "modal_freq": 130.8,
+      "modal_decay": 3,
+      "modal_tension": 0.2
+    },
+    "recommendedInput": "soft-hit",
+    "purpose": "Low metallic bloom; audition density and transparent decay",
+    "expectedAudibleTarget": "Low metallic bloom; audition density and transparent decay",
+    "pitchAndScale": {
+      "reso_c1Freq": 261.6000061035156,
+      "reso_c2Freq": 329.6000061035156,
+      "reso_c3Freq": 392.0,
+      "reso_c4Freq": 493.8999938964844,
+      "reso_c5Freq": 587.2999877929688,
+      "reso_c6Freq": 698.5,
+      "reso_scMode": 0.0,
+      "reso_scRoot": 0.0,
+      "reso_scType": 0.0,
+      "modal_freq": 130.8,
+      "modal_scMode": 0.0,
+      "modal_scRoot": 0.0,
+      "modal_scType": 0.0
+    },
+    "cpuClass": "High: three always-running string banks plus body; see measured callback",
+    "measuredCpu48k128": {
+      "meanMs": 0.23323875020391174,
+      "medianMs": 0.216800004243851,
+      "p95Ms": 0.40801999270915934,
+      "p99Ms": 0.592385995984078,
+      "maximumMs": 0.706900000572205
+    },
+    "enhancedDistortionAllowed": true,
+    "strongInharmonicityAllowed": true,
+    "category": "physical-inspired, not measured instrument replica",
+    "listeningApproval": "PENDING"
+  },
+  "Membrane_Pulse": {
+    "parameters": {
+      "blend": 1,
+      "modal_subMode": 3,
+      "modal_excite": 0.4,
+      "modal_hitY": 0.6,
+      "modal_decay": 0.4
+    },
+    "recommendedInput": "drums",
+    "purpose": "Strike-sensitive stylized membrane; audition position and transient",
+    "expectedAudibleTarget": "Strike-sensitive stylized membrane; audition position and transient",
+    "pitchAndScale": {
+      "reso_c1Freq": 261.6000061035156,
+      "reso_c2Freq": 329.6000061035156,
+      "reso_c3Freq": 392.0,
+      "reso_c4Freq": 493.8999938964844,
+      "reso_c5Freq": 587.2999877929688,
+      "reso_c6Freq": 698.5,
+      "reso_scMode": 0.0,
+      "reso_scRoot": 0.0,
+      "reso_scType": 0.0,
+      "modal_freq": 220.0,
+      "modal_scMode": 0.0,
+      "modal_scRoot": 0.0,
+      "modal_scType": 0.0
+    },
+    "cpuClass": "High: three always-running string banks plus body; see measured callback",
+    "measuredCpu48k128": {
+      "meanMs": 0.34037473207073554,
+      "medianMs": 0.311149999499321,
+      "p95Ms": 0.6169000223278984,
+      "p99Ms": 0.786537010073662,
+      "maximumMs": 0.936199992895126
+    },
+    "enhancedDistortionAllowed": false,
+    "strongInharmonicityAllowed": true,
+    "category": "physical-inspired, not measured instrument replica",
+    "listeningApproval": "PENDING"
+  },
+  "Harmonic_Cloud": {
+    "parameters": {
+      "reso_c4On": 1,
+      "reso_c5On": 1,
+      "reso_c6On": 1,
+      "reso_scMode": 2,
+      "modal_scMode": 2,
+      "modal_decay": 1.5
+    },
+    "recommendedInput": "pad",
+    "purpose": "Dense six-string harmonic layer; audition chord intelligibility",
+    "expectedAudibleTarget": "Dense six-string harmonic layer; audition chord intelligibility",
+    "pitchAndScale": {
+      "reso_c1Freq": 261.6000061035156,
+      "reso_c2Freq": 329.6000061035156,
+      "reso_c3Freq": 392.0,
+      "reso_c4Freq": 493.8999938964844,
+      "reso_c5Freq": 587.2999877929688,
+      "reso_c6Freq": 698.5,
+      "reso_scMode": 2,
+      "reso_scRoot": 0.0,
+      "reso_scType": 0.0,
+      "modal_freq": 220.0,
+      "modal_scMode": 2,
+      "modal_scRoot": 0.0,
+      "modal_scType": 0.0
+    },
+    "cpuClass": "High: three always-running string banks plus body; see measured callback",
+    "measuredCpu48k128": {
+      "meanMs": 0.4431294644650604,
+      "medianMs": 0.425449997186661,
+      "p95Ms": 0.6834850057959556,
+      "p99Ms": 0.9550689837336546,
+      "maximumMs": 1.140699982643127
+    },
+    "enhancedDistortionAllowed": false,
+    "strongInharmonicityAllowed": false,
+    "category": "physical-inspired, not measured instrument replica",
+    "listeningApproval": "PENDING"
+  },
+  "Resonant_Percussion": {
+    "parameters": {
+      "blend": 0.3,
+      "mix": 0.65,
+      "reso_c1Fb": 0.65,
+      "modal_decay": 0.3
+    },
+    "recommendedInput": "drums",
+    "purpose": "Add pitched resonance to drums/noise while retaining dry attack",
+    "expectedAudibleTarget": "Add pitched resonance to drums/noise while retaining dry attack",
+    "pitchAndScale": {
+      "reso_c1Freq": 261.6000061035156,
+      "reso_c2Freq": 329.6000061035156,
+      "reso_c3Freq": 392.0,
+      "reso_c4Freq": 493.8999938964844,
+      "reso_c5Freq": 587.2999877929688,
+      "reso_c6Freq": 698.5,
+      "reso_scMode": 0.0,
+      "reso_scRoot": 0.0,
+      "reso_scType": 0.0,
+      "modal_freq": 220.0,
+      "modal_scMode": 0.0,
+      "modal_scRoot": 0.0,
+      "modal_scType": 0.0
+    },
+    "cpuClass": "High: three always-running string banks plus body; see measured callback",
+    "measuredCpu48k128": {
+      "meanMs": 0.2391274105757475,
+      "medianMs": 0.225800007581711,
+      "p95Ms": 0.3838149994611737,
+      "p99Ms": 0.596606001257897,
+      "maximumMs": 0.709699988365173
+    },
+    "enhancedDistortionAllowed": false,
+    "strongInharmonicityAllowed": false,
+    "category": "physical-inspired, not measured instrument replica",
+    "listeningApproval": "PENDING"
+  },
+  "Sympathetic_Keys": {
+    "parameters": {
+      "blend": 1,
+      "modal_subMode": 1,
+      "modal_exciter": 1,
+      "modal_scMode": 3
+    },
+    "recommendedInput": "midi",
+    "purpose": "MIDI-triggered sympathetic texture; audition velocity and note-off",
+    "expectedAudibleTarget": "MIDI-triggered sympathetic texture; audition velocity and note-off",
+    "pitchAndScale": {
+      "reso_c1Freq": 261.6000061035156,
+      "reso_c2Freq": 329.6000061035156,
+      "reso_c3Freq": 392.0,
+      "reso_c4Freq": 493.8999938964844,
+      "reso_c5Freq": 587.2999877929688,
+      "reso_c6Freq": 698.5,
+      "reso_scMode": 0.0,
+      "reso_scRoot": 0.0,
+      "reso_scType": 0.0,
+      "modal_freq": 220.0,
+      "modal_scMode": 3,
+      "modal_scRoot": 0.0,
+      "modal_scType": 0.0
+    },
+    "cpuClass": "High: three always-running string banks plus body; see measured callback",
+    "measuredCpu48k128": {
+      "meanMs": 0.23730531241744757,
+      "medianMs": 0.220899999141693,
+      "p95Ms": 0.39874499887228004,
+      "p99Ms": 0.5898040020465857,
+      "maximumMs": 0.662200003862381
+    },
+    "enhancedDistortionAllowed": false,
+    "strongInharmonicityAllowed": false,
+    "category": "physical-inspired, not measured instrument replica",
+    "listeningApproval": "PENDING"
+  },
+  "Inharmonic_Chime": {
+    "parameters": {
+      "blend": 1,
+      "modal_subMode": 2,
+      "modal_inharm": 0.35,
+      "modal_decay": 2
+    },
+    "recommendedInput": "noise-hit",
+    "purpose": "Controlled dispersed chime; audition pitch focus and metallic sidebands",
+    "expectedAudibleTarget": "Controlled dispersed chime; audition pitch focus and metallic sidebands",
+    "pitchAndScale": {
+      "reso_c1Freq": 261.6000061035156,
+      "reso_c2Freq": 329.6000061035156,
+      "reso_c3Freq": 392.0,
+      "reso_c4Freq": 493.8999938964844,
+      "reso_c5Freq": 587.2999877929688,
+      "reso_c6Freq": 698.5,
+      "reso_scMode": 0.0,
+      "reso_scRoot": 0.0,
+      "reso_scType": 0.0,
+      "modal_freq": 220.0,
+      "modal_scMode": 0.0,
+      "modal_scRoot": 0.0,
+      "modal_scType": 0.0
+    },
+    "cpuClass": "High: three always-running string banks plus body; see measured callback",
+    "measuredCpu48k128": {
+      "meanMs": 0.23697312544765217,
+      "medianMs": 0.232199996709824,
+      "p95Ms": 0.3844599813222878,
+      "p99Ms": 0.534882988631725,
+      "maximumMs": 0.698500007390976
+    },
+    "enhancedDistortionAllowed": true,
+    "strongInharmonicityAllowed": true,
+    "category": "physical-inspired, not measured instrument replica",
+    "listeningApproval": "PENDING"
+  }
+}

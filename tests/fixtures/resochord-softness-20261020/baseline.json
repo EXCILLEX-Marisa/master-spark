@@ -1,0 +1,20 @@
+{
+  "capturedFrom": "MASTER SPARK 0.6.22 after the Input-position retirement (write-head excitation deposit is the only topology; Softness replaces the control and 0.0 is the frozen legacy voice)",
+  "fixtures": [
+    {
+      "path": "legacy-44100.f32",
+      "bytes": 32768,
+      "sha256": "065F5DAFC89B671932C747C66299A6E0E735717AC3671BFA42E92BC9E6F752EE"
+    },
+    {
+      "path": "legacy-48000.f32",
+      "bytes": 32768,
+      "sha256": "4E0ADBAB30E2485EE516310C523CB987A57C3071A26163BF5265B410D291D505"
+    },
+    {
+      "path": "legacy-96000.f32",
+      "bytes": 32768,
+      "sha256": "4883D710210B0DEC2516FE12AE3A40EDE30B7D4BF9595EA2E2260FDA3F8640C4"
+    }
+  ]
+}
