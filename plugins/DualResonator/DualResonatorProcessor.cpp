@@ -47,8 +47,6 @@ bool DualResonatorProcessor::isBusesLayoutSupported(const BusesLayout& layout) c
 void DualResonatorProcessor::clearMidiState() noexcept
 {
     resochord_.resetMidiState();
-    negative_.resetMidiState();
-    dispersion_.resetMidiState();
     modal_.resetMidiState();
 }
 
@@ -56,12 +54,10 @@ void DualResonatorProcessor::prepareToPlay(double rate, int maximumBlockSize)
 {
     capacity_ = juce::jmax(1, maximumBlockSize);
     resochordWet_.setSize(2, capacity_);
-    negativeWet_.setSize(2, capacity_);
-    dispersionWet_.setSize(2, capacity_);
     modalWet_.setSize(2, capacity_);
     // Idle wet buffers hold arbitrary memory; clear them so a blend that
     // skips an unrendered engine can never meet a stale sample.
-    resochordWet_.clear(); negativeWet_.clear(); dispersionWet_.clear(); modalWet_.clear();
+    resochordWet_.clear(); modalWet_.clear();
     resochordMidi_.ensureSize(65536);
     modalMidi_.ensureSize(65536);
     clearMidiState();
@@ -71,21 +67,14 @@ void DualResonatorProcessor::prepareToPlay(double rate, int maximumBlockSize)
     syncModalParameters();
     modal_.setSampleAccurateTransient(false);
     resochord_.prepare(rate, capacity_);
-    negative_.prepare(rate, capacity_);
-    dispersion_.prepare(rate, capacity_);
     modal_.prepare(rate, capacity_);
     limiter_.prepare(rate);
-    // 2 s of dormancy clears a skipped mode engine; shorter idle stretches
-    // keep their frozen tail so quick morphs resume seamlessly.
-    idleResetBlocks_ = juce::jmax(1, static_cast<int>(std::ceil(2.0 * rate / capacity_)));
-    harmonicIdleBlocks_ = negativeIdleBlocks_ = dispersionIdleBlocks_ = 0;
-    for (auto* smoother : {&blend_, &mix_, &outputGain_, &bypassMix_, &modelPosition_})
+    for (auto* smoother : {&blend_, &mix_, &outputGain_, &bypassMix_})
         smoother->reset(rate, 0.02);
     blend_.setCurrentAndTargetValue(blendParameter_->load());
     mix_.setCurrentAndTargetValue(mixParameter_->load());
     outputGain_.setCurrentAndTargetValue(juce::Decibels::decibelsToGain(outputParameter_->load()));
     bypassMix_.setCurrentAndTargetValue(1.0f);  // true bypass skips processing entirely
-    modelPosition_.setCurrentAndTargetValue(modelPositionParameter_->load());
     resetRequested_.store(false);
 }
 
@@ -119,7 +108,7 @@ void DualResonatorProcessor::process(juce::AudioBuffer<float>& audio, juce::Midi
     {
         if (needsReset)
         {
-            resochord_.reset(); negative_.reset(); dispersion_.reset(); modal_.reset();
+            resochord_.reset(); modal_.reset();
             limiter_.reset();
         }
         return;
@@ -129,10 +118,9 @@ void DualResonatorProcessor::process(juce::AudioBuffer<float>& audio, juce::Midi
     syncModalParameters();
     if (needsReset)
     {
-        resochord_.reset(); negative_.reset(); dispersion_.reset(); modal_.reset();
+        resochord_.reset(); modal_.reset();
         limiter_.reset();
     }
-    modelPosition_.setTargetValue(modelPositionParameter_->load());
     blend_.setTargetValue(blendParameter_->load());
     mix_.setTargetValue(mixParameter_->load());
     outputGain_.setTargetValue(juce::Decibels::decibelsToGain(outputParameter_->load()));
@@ -150,97 +138,22 @@ void DualResonatorProcessor::process(juce::AudioBuffer<float>& audio, juce::Midi
         const int count = juce::jmin(capacity_, samples - start);
         if (runResochord)
         {
-            // 0.6.22 mode-morph dormancy: the mode position is smoothed over
-            // 20 ms, so the engines needed for this whole block are exactly
-            // those whose convex weight can exceed a -80 dB epsilon anywhere
-            // between the current position and this block's target. Parked
-            // positions render one engine instead of three; skipped engines
-            // freeze and are cleared after the idle grace so a much-later
-            // morph never resurrects a stale tail (short excursions keep it).
-            const float positionNow = modelPosition_.getCurrentValue();
-            const float positionTarget = modelPosition_.getTargetValue();
-            const float positionLow = juce::jmin(positionNow, positionTarget);
-            const float positionHigh = juce::jmax(positionNow, positionTarget);
-            constexpr float weightEpsilon = 1.0e-4f;
-            auto needed = [positionLow, positionHigh, weightEpsilon](float mode)
-            {
-                const float distance = mode < positionLow ? positionLow - mode
-                    : mode > positionHigh ? mode - positionHigh : 0.0f;
-                return distance < 1.0f - weightEpsilon;
-            };
-            const bool runHarmonic = needed(0.0f);
-            const bool runNegative = needed(1.0f);
-            const bool runDispersion = needed(2.0f);
-
             for (int ch = 0; ch < channels; ++ch)
             {
-                // resochordWet_ doubles as the gained input staging buffer for
-                // the other two engines, so it is always refreshed.
                 resochordWet_.copyFrom(ch, 0, audio, ch, start, count);
                 resochordWet_.applyGain(ch, 0, count, resochordInputGain);
-                if (runNegative)
-                    negativeWet_.copyFrom(ch, 0, resochordWet_, ch, 0, count);
-                if (runDispersion)
-                    dispersionWet_.copyFrom(ch, 0, resochordWet_, ch, 0, count);
             }
-            // Resochord already consumes MIDI sample-accurately. Keep its complete
-            // block so transient note assignment isn't reset at each note boundary.
             juce::AudioBuffer<float> resochordBlock(resochordWet_.getArrayOfWritePointers(), channels, 0, count);
             resochordMidi_.clear();
             resochordMidi_.addEvents(midi, start, count, -start);
-            if (runHarmonic) resochord_.process(resochordBlock, resochordMidi_);
-            if (runNegative)
-            {
-                juce::AudioBuffer<float> negativeBlock(negativeWet_.getArrayOfWritePointers(), channels, 0, count);
-                negative_.process(negativeBlock, resochordMidi_);
-            }
-            if (runDispersion)
-            {
-                juce::AudioBuffer<float> dispersionBlock(dispersionWet_.getArrayOfWritePointers(), channels, 0, count);
-                dispersion_.process(dispersionBlock, resochordMidi_);
-            }
-            auto retire = [this](Resochord& engine, bool running, int& idleBlocks)
-            {
-                if (running) { idleBlocks = 0; return; }
-                if (++idleBlocks == idleResetBlocks_)
-                    engine.reset();
-            };
-            retire(resochord_, runHarmonic, harmonicIdleBlocks_);
-            retire(negative_, runNegative, negativeIdleBlocks_);
-            retire(dispersion_, runDispersion, dispersionIdleBlocks_);
-
-            // Adjacent-model convex crossfade: weights sum to one, retaining exact
-            // endpoints without the gain bump of an equal-power correlated mix.
-            // Smooth the position over 20 ms; never interpolate feedback through 0.
-            // Skipped engines contribute nothing: their missing weight is below
-            // the epsilon, which is inaudible and keeps parked positions exact.
-            for (int sample = 0; sample < count; ++sample)
-            {
-                const float position = modelPosition_.getNextValue();
-                const float harmonicWeight = runHarmonic ? juce::jmax(0.0f, 1.0f - position) : 0.0f;
-                const float dispersionWeight = runDispersion ? juce::jmax(0.0f, position - 1.0f) : 0.0f;
-                const float negativeWeight = runNegative ? 1.0f - harmonicWeight - dispersionWeight : 0.0f;
-                for (int channel = 0; channel < channels; ++channel)
-                {
-                    // Only rendered engines are read: an idle wet buffer holds
-                    // arbitrary memory, and 0 * NaN would poison the blend.
-                    float blended = 0.0f;
-                    if (runHarmonic)
-                        blended += harmonicWeight * resochordWet_.getSample(channel, sample);
-                    if (runNegative)
-                        blended += negativeWeight * negativeWet_.getSample(channel, sample);
-                    if (runDispersion)
-                        blended += dispersionWeight * dispersionWet_.getSample(channel, sample);
-                    resochordWet_.setSample(channel, sample, blended);
-                }
-            }
+            resochord_.process(resochordBlock, resochordMidi_);
             for (int i = 0; i < 6; ++i)
                 uiStringHz_[(size_t) i].store(resochord_.getCombFrequencyHz(i),
                     std::memory_order_relaxed);
         }
         else
         {
-            modelPosition_.skip(count);
+            resochord_.skipModelMorph(count);
         }
 
         if (runModal)

@@ -258,13 +258,8 @@ void DualResonatorProcessor::cacheResochordParameters()
 
 void DualResonatorProcessor::syncResochordParameters()
 {
-    syncResochordParameters(resochord_, Resochord::CombMode::Harmonic);
-    syncResochordParameters(negative_, Resochord::CombMode::Negative);
-    syncResochordParameters(dispersion_, Resochord::CombMode::Dispersion);
-}
-
-void DualResonatorProcessor::syncResochordParameters(Resochord& engine, Resochord::CombMode mode)
-{
+    auto& engine = resochord_;
+    engine.setModelPosition(modelPositionParameter_->load(std::memory_order_relaxed));
     engine.setDryWet(1.0f);
     engine.setExciteAir(resochordValue(exciteAir));
     engine.setStringLoop(resochordValue(stringLoop) > 0.5f);
@@ -320,8 +315,6 @@ void DualResonatorProcessor::syncResochordParameters(Resochord& engine, Resochor
     engine.setLinkEnabled(resochordValue(combLink) > 0.5f);
     engine.setFeedbackTilt(resochordValue(tilt));
     engine.setCombSpread(resochordValue(combSpread));
-    engine.setCombMode(mode);
-    engine.setNegativePitchCompensation(mode == Resochord::CombMode::Negative);
     engine.setStrike(resochordValue(strike));
     engine.setScaleMode(static_cast<Resochord::ScaleMode>(static_cast<int>(resochordValue(scMode))));
     engine.setScaleRoot(static_cast<int>(resochordValue(scRoot)));

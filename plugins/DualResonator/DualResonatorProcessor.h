@@ -32,8 +32,7 @@ public:
     // enabled Resochord string (bounded at 120 s inside the engine).
     double getTailLengthSeconds() const override
     {
-        return (double) std::ceil(std::max({resochord_.getTailTimeSeconds(),
-            negative_.getTailTimeSeconds(), dispersion_.getTailTimeSeconds(), 60.0f}));
+        return (double) std::ceil(std::max(resochord_.getTailTimeSeconds(), 60.0f));
     }
     bool hasEditor() const override { return true; }
     juce::AudioProcessorEditor* createEditor() override;
@@ -72,7 +71,6 @@ private:
     void cacheResochordParameters();
     void cacheModalParameters();
     void syncResochordParameters();
-    void syncResochordParameters(Resochord& engine, Resochord::CombMode mode);
     void syncModalParameters();
     float resochordValue(size_t index) const noexcept { return resochordParameters_[index]->load(std::memory_order_relaxed); }
     float modalValue(size_t index) const noexcept { return modalParameters_[index]->load(std::memory_order_relaxed); }
@@ -89,13 +87,10 @@ private:
     Resochord resochord_;
     // Independent, always-running loops retain their tails during model morphs.
     // All delay and work buffers are allocated in prepareToPlay, not process.
-    Resochord negative_, dispersion_;
     ModalSynth modal_;
     std::array<std::atomic<float>, 6> uiStringHz_ {};
     juce::AudioBuffer<float> resochordWet_, modalWet_;
-    juce::AudioBuffer<float> negativeWet_, dispersionWet_;
     juce::MidiBuffer resochordMidi_, modalMidi_;
-    juce::SmoothedValue<float> modelPosition_ { 0.0f };
     juce::SmoothedValue<float> blend_ { 0.5f }, mix_ { 0.5f };
     juce::SmoothedValue<float> outputGain_ { 1.0f }, bypassMix_ { 1.0f };
     int capacity_ = 0;
@@ -103,8 +98,6 @@ private:
     // below epsilon are skipped; after this many consecutive idle blocks a
     // frozen engine is cleared so a much-later morph cannot resurrect a
     // stale tail. Short excursions keep their state for seamless morph-back.
-    int idleResetBlocks_ = 1;
-    int harmonicIdleBlocks_ = 0, negativeIdleBlocks_ = 0, dispersionIdleBlocks_ = 0;
     void process(juce::AudioBuffer<float>&, juce::MidiBuffer&, bool hostBypassed);
     void clearMidiState() noexcept;
     friend struct ResonatorMaturityAccess;

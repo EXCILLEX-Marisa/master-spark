@@ -125,6 +125,8 @@ public:
     void setBowPressure(float pressure) noexcept;
     void setDryWet(float mix);
     void setCombMode(CombMode mode) noexcept;
+    void setModelPosition(float position) noexcept;
+    void skipModelMorph(int samples) noexcept;
     // Negative feedback resonates at half the loop frequency. The new product
     // doubles that frequency after quantisation; legacy DSP clients opt out.
     void setNegativePitchCompensation(bool enabled) noexcept { negativePitchCompensation = enabled; }
@@ -220,6 +222,7 @@ private:
         // separate makes position 0 reproduce the legacy output exactly.
         std::array<std::vector<float>, NUM_CHANNELS> pickupBuffer;
         std::array<int, NUM_CHANNELS> writeIndex = {0, 0};
+        std::array<int, NUM_CHANNELS> pickupWriteIndex {};
         std::array<float, NUM_CHANNELS> lpfState = {0.0f, 0.0f};
         std::array<float, NUM_CHANNELS> dispersionState = {0.0f, 0.0f};
         std::array<std::vector<float>, NUM_CHANNELS> resonanceHistory;
@@ -255,6 +258,20 @@ private:
         float loopDrive = 0.8f;
         double buzzPhaseIncrement = 0.0;
         float cachedIncrementDelay = -1.0f;
+        float cachedFeedbackPeriod = -1.0f;
+        float cachedFeedbackT60 = -1.0f;
+        float cachedDampingFrequency = -1.0f;
+        float morphPeriod = 0.0f;
+        float morphDispersion = -1.0f;
+        float morphCoefficient = 0.0f;
+        float morphRotation = 1.0f;
+        float morphDelayAdvance = 0.0f;
+        float morphDelayStep = 0.0f;
+        float morphDelayTarget = 0.0f;
+        float morphLossCorrection = 1.0f;
+        float morphLossStep = 0.0f;
+        float morphLossTarget = 1.0f;
+        bool secondTapPrimed = false;
         // Both channels share one Buzz sine evaluation per sample when their
         // phases agree (Shimmer off): channel 0 fills, channel 1 reuses.
         float motionCache = 0.0f;
@@ -279,6 +296,7 @@ private:
         float pitchCrossfadeMix = 1.0f;
         bool pitchCrossfadeActive = false;
         bool pitchStateInitialised = false;
+        bool pitchMoving = false;
         bool pitchSmoothingCacheValid = false;
 
         float outputPosition = 0.0f;
@@ -324,6 +342,12 @@ private:
     float bowRiseCoeff = 1.0f, bowFadeCoeff = 1.0f, bowFrictionG = 0.0f;
 
     CombMode combMode = CombMode::Harmonic;
+    bool continuousModel = false;
+    juce::SmoothedValue<float> modelPosition { 0.0f };
+    float negativeAmount = 0.0f;
+    float dispersionAmount = 0.0f;
+    int modelControlPhase = 0;
+    bool modelCoefficientsMoving = false;
     bool negativePitchCompensation = false;
     bool experimentalPickupLimit_ = false;
     float strikeAmount = 0.0f;
@@ -350,12 +374,14 @@ private:
     std::array<std::array<float, MAX_COMBS>, NUM_CHANNELS> xfeedDCPrev = {};
 
     // 内部处理方法
+    template <bool fullStringLoop, bool linearSoftness>
     float processCombSample(CombFilter& comb, int combIdx, int channel,
                             float inputSample, float strikeExcitation, float dampCoeff,
-                            float externalExcitation);
+                            float externalExcitation, float shapedExcitation);
     static float tptLowpass(float input, float coefficient, float& state) noexcept;
     float shapeExcitation(CombFilter& comb, int channel, float input) noexcept;
     void updateStringCoefficients(int combIndex);
+    void advanceModelMorph(bool snap = false) noexcept;
     void updateStringDelay(CombFilter& comb);
     float readStringDelay(CombFilter& comb, int channel) noexcept;
     float readDelayLagrange3(const std::vector<float>& buffer, float readPos) const;

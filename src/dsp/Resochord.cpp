@@ -74,10 +74,165 @@ Resochord::Resochord()
     }
 }
 
+namespace
+{
+// Construct once when the module is loaded, before any audio callback.
+const auto saturationTable = []
+{
+    std::array<float, 4097> values {};
+    for (std::size_t i = 0; i < values.size(); ++i)
+        values[i] = std::tanh(static_cast<float>(i) / 512.0f);
+    constexpr float boundary = 0.25f;
+    constexpr float square = boundary * boundary;
+    values[128] = boundary * (1.0f + square * (-1.0f / 3.0f + square * (2.0f / 15.0f)));
+    return values;
+}();
+
+inline float tableTanh(float value) noexcept
+{
+    // For small signals the odd Taylor polynomial avoids a dependent table
+    // read. Its derivative stays between zero and one on this interval.
+    if (std::abs(value) < 0.25f)
+    {
+        const float square = value * value;
+        return value * (1.0f + square * (-1.0f / 3.0f + square * (2.0f / 15.0f)));
+    }
+    const float position = std::min(4096.0f, std::abs(value) * 512.0f);
+    const int index = std::min(static_cast<int>(position), 4095);
+    const float y = saturationTable[static_cast<std::size_t>(index)];
+    const float slope = saturationTable[static_cast<std::size_t>(index + 1)] - y;
+    const float saturated = y + slope * (position - static_cast<float>(index));
+    return value < 0.0f ? -saturated : saturated;
+}
+
+inline float readCubic(const std::vector<float>& buffer, int relative, float fraction) noexcept
+{
+    const int size = static_cast<int>(buffer.size());
+    const int centre = relative < 0 ? relative + size : relative;
+    const float* samples = buffer.data();
+    const float x0 = samples[centre];
+    if (fraction == 0.0f)
+        return x0;
+
+    const int previous = centre > 0 ? centre - 1 : size - 1;
+    const int next = centre + 1 < size ? centre + 1 : 0;
+    const int nextAgain = next + 1 < size ? next + 1 : 0;
+    const float xm1 = samples[previous];
+    const float x1 = samples[next];
+    const float x2 = samples[nextAgain];
+    const float c1 = 0.5f * (x1 - xm1);
+    const float c2 = xm1 - 2.5f * x0 + 2.0f * x1 - 0.5f * x2;
+    const float c3 = 0.5f * (x2 - xm1) + 1.5f * (x0 - x1);
+    return ((c3 * fraction + c2) * fraction + c1) * fraction + x0;
+}
+
+// Read behind an integer write head without floor() or a large floating
+// coordinate. Both heads advance at sample rate, independently of wrapping.
+inline float readCubicOffset(const std::vector<float>& buffer, int write, float offset) noexcept
+{
+    const int whole = static_cast<int>(offset);
+    const int ceilOffset = whole + (offset > static_cast<float>(whole) ? 1 : 0);
+    return readCubic(buffer, write - ceilOffset, static_cast<float>(ceilOffset) - offset);
+}
+
+float smoothModelAmount(float x) noexcept
+{
+    return x * x * (3.0f - 2.0f * x);
+}
+}
+
+void Resochord::setModelPosition(float position) noexcept
+{
+    continuousModel = true;
+    modelPosition.setTargetValue(std::isfinite(position) ? std::clamp(position, 0.0f, 2.0f) : 0.0f);
+}
+
+void Resochord::skipModelMorph(int samples) noexcept
+{
+    modelPosition.skip(samples);
+    modelControlPhase = 0;
+}
+
+void Resochord::advanceModelMorph(bool snap) noexcept
+{
+    const float position = modelPosition.getNextValue();
+    negativeAmount = smoothModelAmount(1.0f - std::abs(position - 1.0f));
+    dispersionAmount = smoothModelAmount(std::max(0.0f, position - 1.0f));
+    if (modelControlPhase == 0)
+    {
+        modelCoefficientsMoving = false;
+        for (int i = 0; i < activeCombCount; ++i)
+        {
+            auto& comb = combs[static_cast<std::size_t>(i)];
+            comb.morphDelayAdvance = comb.morphDelayTarget;
+            comb.morphLossCorrection = comb.morphLossTarget;
+            if (dispersionAmount == 0.0f && comb.morphDispersion == 0.0f)
+            {
+                comb.morphDelayStep = 0.0f;
+                comb.morphLossStep = 0.0f;
+                continue;
+            }
+            const float period = getPitchTransitionDelay(comb);
+            const float a = std::clamp(0.18f + comb.radiance * 0.45f + feedbackTilt * 0.12f,
+                                       0.05f, 0.72f);
+            if (comb.morphPeriod == period && comb.morphDispersion == dispersionAmount
+                && comb.morphCoefficient == a)
+            {
+                comb.morphDelayStep = 0.0f;
+                comb.morphLossStep = 0.0f;
+                continue;
+            }
+
+            comb.morphPeriod = period;
+            comb.morphDispersion = dispersionAmount;
+            comb.morphCoefficient = a;
+            comb.morphRotation = std::sqrt(1.0f - a * a);
+            comb.morphDelayTarget = 0.0f;
+            comb.morphLossTarget = 1.0f;
+            if (dispersionAmount > 0.0f && dispersionAmount < 1.0f)
+            {
+                // A(z) = (z^-1 - a)/(1 - a*z^-1). Keep the legacy endpoint's
+                // phase delay and correct the curvature of the intermediate mix.
+                const double omega = juce::MathConstants<double>::twoPi / period;
+                const double c = std::cos(omega);
+                const double sine = std::sin(omega);
+                const double denominator = 1.0 + a * a - 2.0 * a * c;
+                const double real = ((1.0 + a * a) * c - 2.0 * a) / denominator;
+                const double imag = -(1.0 - a * a) * sine / denominator;
+                const double blendReal = 1.0 + dispersionAmount * (real - 1.0);
+                const double blendImag = dispersionAmount * imag;
+                comb.morphDelayTarget = static_cast<float>(
+                    (dispersionAmount * std::atan2(imag, real) - std::atan2(blendImag, blendReal)) / omega);
+                const double magnitude = std::hypot(blendReal, blendImag);
+                comb.morphLossTarget = static_cast<float>(1.0 / std::max(0.95, magnitude));
+            }
+            if (snap)
+            {
+                comb.morphDelayAdvance = comb.morphDelayTarget;
+                comb.morphLossCorrection = comb.morphLossTarget;
+            }
+            comb.morphDelayStep = (comb.morphDelayTarget - comb.morphDelayAdvance) / 16.0f;
+            comb.morphLossStep = (comb.morphLossTarget - comb.morphLossCorrection) / 16.0f;
+            modelCoefficientsMoving |= comb.morphDelayStep != 0.0f || comb.morphLossStep != 0.0f;
+        }
+    }
+    else if (modelCoefficientsMoving)
+    {
+        for (int i = 0; i < activeCombCount; ++i)
+        {
+            auto& comb = combs[static_cast<std::size_t>(i)];
+            comb.morphDelayAdvance += comb.morphDelayStep;
+            comb.morphLossCorrection += comb.morphLossStep;
+        }
+    }
+    modelControlPhase = (modelControlPhase + 1) & 15;
+}
+
 void Resochord::prepare(double sampleRate, int maxBlockSize)
 {
     currentSampleRate = sampleRate > 0.0 ? sampleRate : 44100.0;
     currentBlockSize = std::max(1, maxBlockSize);
+    modelPosition.reset(currentSampleRate, 0.020);
 
     // 20 Hz must remain representable even at 192 kHz.  Allocation happens
     // only here, never from process() or a parameter setter.
@@ -130,6 +285,8 @@ void Resochord::prepare(double sampleRate, int maxBlockSize)
     {
         auto& comb = combs[(size_t) combIndex];
         comb.stringCoefficientsValid = false;
+        comb.cachedDampingFrequency = -1.0f;
+        comb.cachedFeedbackPeriod = -1.0f;
         comb.effectiveFrequency = clampEffectiveFrequency(
             comb.baseFrequency * std::pow(2.0f, detuneCents[(size_t) combIndex] / 1200.0f)
             * (negativePitchCompensation && combMode == CombMode::Negative ? 2.0f : 1.0f));
@@ -137,9 +294,14 @@ void Resochord::prepare(double sampleRate, int maxBlockSize)
         for (int ch = 0; ch < NUM_CHANNELS; ++ch)
         {
             comb.delayBuffer[ch].assign((size_t) allocatedDelaySamples, 0.0f);
-            comb.pickupBuffer[ch].assign((size_t) allocatedDelaySamples, 0.0f);
+            // The positioned pickup plus the Negative half-period tap can
+            // read up to 1.5 periods back. Both use this one pickup history.
+            const int pickupCapacity = allocatedDelaySamples
+                + (continuousModel ? (allocatedDelaySamples + 1) / 2 : 0);
+            comb.pickupBuffer[ch].assign(static_cast<std::size_t>(pickupCapacity), 0.0f);
             comb.resonanceHistory[ch].assign((size_t) allocatedDelaySamples, 0.0f);
             comb.writeIndex[ch] = 0;
+            comb.pickupWriteIndex[ch] = 0;
         }
 
         // Loading a preset before prepare() must start at its requested
@@ -173,6 +335,7 @@ void Resochord::reset()
             for (auto& stage : comb.buzzColourLowpass) stage[ch] = 0.0f;
             for (auto& stage : comb.buzzCarrierLowpass) stage[ch] = 0.0f;
             comb.writeIndex[ch] = 0;
+            comb.pickupWriteIndex[ch] = 0;
             comb.lpfState[ch] = 0.0f;
             comb.dispersionState[ch] = 0.0f;
             comb.stringLowpassState[ch] = 0.0f;
@@ -196,7 +359,18 @@ void Resochord::reset()
         comb.airCompensation = comb.targetAirCompensation;
         comb.buzzPhase = 0.0;
         comb.motionCacheValid = false;
+        comb.morphDispersion = -1.0f;
+        comb.morphDelayAdvance = comb.morphDelayTarget = 0.0f;
+        comb.morphLossCorrection = comb.morphLossTarget = 1.0f;
+        comb.secondTapPrimed = false;
         updateStringDelay(comb);
+    }
+    modelPosition.setCurrentAndTargetValue(modelPosition.getTargetValue());
+    modelControlPhase = 0;
+    if (continuousModel)
+    {
+        advanceModelMorph(true);
+        modelControlPhase = 0;
     }
     strikeActive = false;
     for (auto& stage : strikeFastEnergy) stage.fill(0.0f);
@@ -312,6 +486,34 @@ void Resochord::process(juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midi
         effectiveDampCoeff[i] = dampingCoeff[i];
         updateStringCoefficients(i);
     }
+    // All strings receive the same external audio and Strike bus. When
+    // their gains and filter histories agree, advance that feed-forward
+    // filter once per channel and keep each string's state ready for unlinking.
+    CombFilter* sharedExciter = nullptr;
+    if (continuousModel)
+    {
+        for (int i = 0; i < activeCombCount; ++i)
+        {
+            auto& comb = combs[static_cast<std::size_t>(i)];
+            if (!comb.enabled)
+                continue;
+            if (sharedExciter == nullptr)
+            {
+                sharedExciter = &comb;
+                continue;
+            }
+            const auto& first = *sharedExciter;
+            if (comb.airGain != first.airGain || comb.targetAirGain != first.targetAirGain
+                || comb.airCompensation != first.airCompensation
+                || comb.targetAirCompensation != first.targetAirCompensation
+                || comb.sparkleGain != first.sparkleGain || comb.targetSparkleGain != first.targetSparkleGain
+                || comb.airState != first.airState || comb.sparkleState != first.sparkleState)
+            {
+                sharedExciter = nullptr;
+                break;
+            }
+        }
+    }
     stringLoopMix.setTargetValue(stringLoop ? 1.0f : 0.0f);
     buzzMix.setTargetValue(buzz);
     evenMix.setTargetValue(evenLevel);
@@ -356,6 +558,8 @@ void Resochord::process(juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midi
     // different rates or advance the same state twice.
     for (int sample = 0; sample < numSamples; ++sample)
     {
+        if (continuousModel)
+            advanceModelMorph();
         currentStringLoopMix = stringLoopMix.getNextValue();
         currentBuzz = buzzMix.getNextValue();
         currentEvenLevel = evenMix.getNextValue();
@@ -368,6 +572,10 @@ void Resochord::process(juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midi
         currentBow = bowMix.getNextValue();
         currentBowPressure = bowPressureMix.getNextValue();
         currentStrike = strikeMix.getNextValue();
+        const auto processString = continuousModel && currentStringLoopMix == 1.0f
+            ? (currentSoftMix == 1.0f ? &Resochord::processCombSample<true, true>
+                                     : &Resochord::processCombSample<true, false>)
+            : &Resochord::processCombSample<false, false>;
         // Only external audio opens the bow, never its own loop or crossfeed.
         // A linked 5/60ms follower drives a 50/180ms rise/release; the quiet
         // floor and finite release prevent perpetual energy injection.
@@ -566,6 +774,9 @@ void Resochord::process(juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midi
                 }
             }
 
+            const float externalExcitation = inputSample + strikeExcitation;
+            const float sharedExcitation = sharedExciter != nullptr
+                ? shapeExcitation(*sharedExciter, ch, externalExcitation) : 0.0f;
             float wetSample = 0.0f;
             for (int i = 0; i < activeCombCount; ++i)
             {
@@ -584,9 +795,11 @@ void Resochord::process(juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midi
                     combInput += crossSum * crossFeedbackPerSource;
                 }
 
-                const float combOut = processCombSample(
+                const float shaped = sharedExciter != nullptr
+                    ? sharedExcitation : shapeExcitation(combs[i], ch, externalExcitation);
+                const float combOut = (this->*processString)(
                     combs[i], i, ch, combInput, strikeExcitation, effectiveDampCoeff[i],
-                    inputSample + strikeExcitation);
+                    externalExcitation, shaped);
                 lastCombOutput[ch][i] = combs[i].crossFeedbackOutput[ch];
 
                 float panGain = 1.0f;
@@ -642,9 +855,11 @@ void Resochord::process(juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midi
 
         for (int i = 0; i < activeCombCount; ++i)
         {
-            advancePitchState(combs[i]);
-            advancePositionState(combs[i]);
             auto& comb = combs[i];
+            if (comb.pitchMoving)
+                advancePitchState(comb);
+            if (comb.outputPosition != comb.targetOutputPosition)
+                advancePositionState(comb);
             comb.airGain += detailSmoothingCoeff * (comb.targetAirGain - comb.airGain);
             comb.airCompensation += detailSmoothingCoeff * (comb.targetAirCompensation - comb.airCompensation);
             comb.sparkleGain += detailSmoothingCoeff * (comb.targetSparkleGain - comb.sparkleGain);
@@ -652,7 +867,8 @@ void Resochord::process(juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midi
             // string fundamental (2*f0): sidebands land an octave apart and the
             // shimmer reads twice as dense as an f0-locked LFO. The increment
             // divides only when the transition delay actually moves.
-            const float transitionDelay = getPitchTransitionDelay(comb);
+            const float transitionDelay = comb.pitchCrossfadeActive
+                ? getPitchTransitionDelay(comb) : comb.delaySamples;
             if (transitionDelay != comb.cachedIncrementDelay)
             {
                 comb.cachedIncrementDelay = transitionDelay;
@@ -660,7 +876,20 @@ void Resochord::process(juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midi
                     / static_cast<double>(transitionDelay);
             }
             comb.buzzPhase += comb.buzzPhaseIncrement;
-            comb.buzzPhase -= std::floor(comb.buzzPhase);
+            if (comb.buzzPhase >= 1.0)
+                comb.buzzPhase -= 1.0;
+        }
+    }
+    if (sharedExciter != nullptr)
+    {
+        for (int i = 0; i < activeCombCount; ++i)
+        {
+            auto& comb = combs[static_cast<std::size_t>(i)];
+            if (comb.enabled && &comb != sharedExciter)
+            {
+                comb.airState = sharedExciter->airState;
+                comb.sparkleState = sharedExciter->sparkleState;
+            }
         }
     }
 }
@@ -671,22 +900,16 @@ void Resochord::process(juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midi
 
 namespace
 {
-    // 4096-entry sine table for the Buzz sliding-pickup motion. Replaces a
-    // per-sample std::sin on the hottest path; linear interpolation keeps the
-    // 2*f0 sideband shape far below audible error, and the table is read-only
-    // after first use (thread-safe magic static).
-    const std::array<float, 4097>& buzzSineTable()
+    // Immutable 4096-point table for the moving pickup, initialized off
+    // the audio thread and shared by all strings and channels.
+    const auto buzzSineTable = []
     {
-        static const std::array<float, 4097> table = []
-        {
-            std::array<float, 4097> values {};
-            for (int i = 0; i <= 4096; ++i)
-                values[(size_t) i] = std::sin(
-                    static_cast<float>(i) * (juce::MathConstants<float>::twoPi / 4096.0f));
-            return values;
-        }();
-        return table;
-    }
+        std::array<float, 4097> values {};
+        for (int i = 0; i <= 4096; ++i)
+            values[static_cast<std::size_t>(i)] = std::sin(
+                static_cast<float>(i) * (juce::MathConstants<float>::twoPi / 4096.0f));
+        return values;
+    }();
 
     float buzzSine(double phase)
     {
@@ -694,40 +917,40 @@ namespace
             * 4096.0);   // phase is already wrapped to [0, 1)
         const int index = static_cast<int>(position) & 4095;
         const float fraction = position - static_cast<float>(index);
-        const auto& table = buzzSineTable();
-        return table[(size_t) index]
-            + (table[(size_t) index + 1] - table[(size_t) index]) * fraction;
+        return buzzSineTable[static_cast<std::size_t>(index)]
+            + (buzzSineTable[static_cast<std::size_t>(index + 1)]
+                - buzzSineTable[static_cast<std::size_t>(index)]) * fraction;
     }
 }
 
+template <bool fullStringLoop, bool linearSoftness>
 float Resochord::processCombSample(CombFilter& comb, int combIdx, int channel,
                                     float inputSample, float strikeExcitation, float dampCoeff,
-                                    float externalExcitation)
+                                    float externalExcitation, float shapedExcitation)
 {
     juce::ignoreUnused(combIdx);
     auto& buf = comb.delayBuffer[channel];
     auto& pickup = comb.pickupBuffer[channel];
     const int bufSize = static_cast<int>(buf.size());
 
-    const float delayedSample = readCombDelay(comb, channel);
-
-    float filtered = (1.0f - dampCoeff) * delayedSample
-                   + dampCoeff * comb.lpfState[channel];
-    comb.lpfState[channel] = filtered;
-    // The string read always advances (its envelope feeds Buzz/Swell/Even
-    // regardless of the blend), but its two loop sections are skipped while
-    // String Loop is fully off; the 20 ms mix ramp masks the state resume.
     const float stringDelayed = readStringDelay(comb, channel);
+    float filtered = stringDelayed;
+    if (!fullStringLoop)
+    {
+        const float delayedSample = readCombDelay(comb, channel);
+        filtered = (1.0f - dampCoeff) * delayedSample + dampCoeff * comb.lpfState[channel];
+    }
+    comb.lpfState[channel] = filtered;
     if (currentStringLoopMix > 0.0f)
     {
         const float stringLowpass = tptLowpass(stringDelayed, comb.stringLowpassG, comb.stringLowpassState[channel]);
         const float stringFiltered = stringLowpass - tptLowpass(stringLowpass, stringDcG, comb.stringDcState[channel]);
-        filtered += currentStringLoopMix * (stringFiltered - filtered);
+        filtered = fullStringLoop ? stringFiltered
+            : filtered + currentStringLoopMix * (stringFiltered - filtered);
     }
 
     const float radiance = comb.radiance;
 
-    const float shapedExcitation = shapeExcitation(comb, channel, externalExcitation);
     const float writePosition = static_cast<float>(comb.writeIndex[channel]);
     // Keep the legacy excitation addition order with Buzz off.
     // The compensation delta contains ONLY external excitation: cross feedback
@@ -758,7 +981,14 @@ float Resochord::processCombSample(CombFilter& comb, int combIdx, int channel,
         + strikeExcitation + bowForce;
 
     float feedbackSignal = filtered;
-    if (combMode == CombMode::Dispersion)
+    if (continuousModel && dispersionAmount > 0.0f)
+    {
+        const float previous = comb.dispersionState[channel];
+        const float y = -comb.morphCoefficient * filtered + comb.morphRotation * previous;
+        comb.dispersionState[channel] = comb.morphRotation * filtered + comb.morphCoefficient * previous;
+        feedbackSignal += dispersionAmount * (y - filtered);
+    }
+    else if (combMode == CombMode::Dispersion)
     {
         const float a = juce::jlimit(0.05f, 0.72f, 0.18f + radiance * 0.45f + feedbackTilt * 0.12f);
         const float y = -a * feedbackSignal + comb.dispersionState[channel];
@@ -782,7 +1012,15 @@ float Resochord::processCombSample(CombFilter& comb, int combIdx, int channel,
     const float loopGain = std::min(
         baseLoop + std::min(shimmerDesired, shimmerRoom),
         MAX_FEEDBACK_GAIN);
-    float loopFeedback = loopGain * feedbackSignal;
+    float roundTripGain = loopGain;
+    if (continuousModel)
+    {
+        if (negativeAmount > 0.0f)
+            roundTripGain *= 1.0f - negativeAmount * (1.0f - roundTripGain);
+        if (dispersionAmount > 0.0f)
+            roundTripGain = std::min(MAX_FEEDBACK_GAIN, roundTripGain * comb.morphLossCorrection);
+    }
+    float loopFeedback = roundTripGain * feedbackSignal;
     switch (combMode)
     {
         case CombMode::Negative:
@@ -815,15 +1053,20 @@ float Resochord::processCombSample(CombFilter& comb, int combIdx, int channel,
     for (auto& stage : comb.buzzSourceLowpass)
         colourSource -= tptLowpass(colourSource, buzzHighpassG, stage[channel]);
     comb.resonanceHistory[channel][static_cast<size_t>(comb.writeIndex[channel])] = colourSource;
-    buf[(size_t) comb.writeIndex[channel]] = finiteLoopFeedback;
-    pickup[(size_t) comb.writeIndex[channel]] = finiteLoopFeedback;
+    const auto writeIndex = static_cast<std::size_t>(comb.writeIndex[channel]);
+    float deposited = finiteLoopFeedback;
+    float linearDeposit = finiteLoopFeedback;
+    const auto saturate = [](float sample) noexcept
+    {
+        return fullStringLoop ? tableTanh(sample) : std::tanh(sample);
+    };
 
     // A normalised position spans the usable part of the current comb period.
     // D-1 keeps position 1 immediately before the junction: writing exactly
     // D samples behind after that location was read would postpone the event
     // by the full allocation length rather than one acoustic round trip.
-    const float positionSpan = std::max(
-        0.0f, getPitchTransitionDelay(comb) - 1.0f);
+    const float period = getPitchTransitionDelay(comb);
+    const float positionSpan = std::max(0.0f, period - 1.0f);
 
     // Write-head excitation deposit (the former Input position control was
     // retired for Softness; its 0 setting was the legacy topology). Softness
@@ -836,26 +1079,46 @@ float Resochord::processCombSample(CombFilter& comb, int combIdx, int channel,
     {
         const bool silent = inputWithStrike == 0.0f;
         const float depositSum = finiteLoopFeedback + inputWithStrike;
-        const float linearDeposit = silent
+        linearDeposit = silent
             ? finiteLoopFeedback
             : juce::jlimit(-64.0f, 64.0f, depositSum);
-        float deposited = linearDeposit;
-        if (currentSoftMix < 0.999f)
+        deposited = linearDeposit;
+        if (!linearSoftness && currentSoftMix < 0.999f)
         {
             const float legacyDeposit = silent
-                ? std::tanh(finiteLoopFeedback * comb.loopDrive) / comb.loopDrive
-                : std::tanh(depositSum * comb.loopDrive) / comb.loopDrive;
+                ? saturate(finiteLoopFeedback * comb.loopDrive) / comb.loopDrive
+                : saturate(depositSum * comb.loopDrive) / comb.loopDrive;
             deposited = currentSoftMix <= 0.001f
                 ? legacyDeposit
                 : legacyDeposit + currentSoftMix * (linearDeposit - legacyDeposit);
         }
-        pickup[(size_t) comb.writeIndex[channel]] = linearDeposit;
-        buf[(size_t) comb.writeIndex[channel]] = deposited;
     }
+    const int pickupWrite = comb.pickupWriteIndex[channel];
+    pickup[static_cast<std::size_t>(pickupWrite)] = linearDeposit;
+    buf[writeIndex] = deposited;
 
     const float pickupOffset = comb.outputPosition * positionSpan;
-    float positionedOutput = readDelayLagrange3(
-        pickup, writePosition - pickupOffset);
+    float positionedOutput = linearDeposit;
+    if (pickupOffset != 0.0f)
+    {
+        if (fullStringLoop)
+            positionedOutput = readCubicOffset(pickup, pickupWrite, pickupOffset);
+        else
+        {
+            // Compute the legacy fraction on the original coordinate so the
+            // larger pickup history does not alter the frozen neutral render.
+            const float readPosition = writePosition - pickupOffset;
+            const int whole = static_cast<int>(std::floor(readPosition));
+            positionedOutput = readCubic(pickup, pickupWrite + whole - static_cast<int>(writeIndex),
+                                         readPosition - static_cast<float>(whole));
+        }
+    }
+    if (negativeAmount > 0.0f)
+    {
+        const float halfPeriod = 0.5f * period;
+        const float halfPeriodOutput = readCubicOffset(pickup, pickupWrite, pickupOffset + halfPeriod);
+        positionedOutput -= negativeAmount * loopGain * halfPeriodOutput;
+    }
     float buzzColour = 0.0f;
     const float magnitude = std::min(1.0f, std::fabs(stringDelayed) * 4.0f);
     auto& envelope = comb.buzzEnvelope[channel];
@@ -896,7 +1159,9 @@ float Resochord::processCombSample(CombFilter& comb, int combIdx, int channel,
         const float readOffset = juce::jlimit(2.0f,
             static_cast<float>(bufSize - INTERPOLATION_MARGIN_SAMPLES),
             tapFrac * positionSpan);
-        buzzColour = -readDelayLagrange3(comb.resonanceHistory[channel], writePosition - readOffset);
+        buzzColour = fullStringLoop
+            ? -readCubicOffset(comb.resonanceHistory[channel], static_cast<int>(writeIndex), readOffset)
+            : -readDelayLagrange3(comb.resonanceHistory[channel], writePosition - readOffset);
     }
 
     if (currentEvenMixValue > 0.0f)
@@ -920,9 +1185,9 @@ float Resochord::processCombSample(CombFilter& comb, int combIdx, int channel,
     // endpoints only one path is evaluated.
     const float linearOutput = std::isfinite(positionedOutput) ? positionedOutput : 0.0f;
     float output = linearOutput;
-    if (currentSoftMix < 0.999f)
+    if (!linearSoftness && currentSoftMix < 0.999f)
     {
-        const float saturatedOutput = std::tanh(linearOutput * comb.outputDrive)
+        const float saturatedOutput = saturate(linearOutput * comb.outputDrive)
             / comb.outputNormalisation;
         output = currentSoftMix <= 0.001f
             ? saturatedOutput
@@ -940,20 +1205,20 @@ float Resochord::processCombSample(CombFilter& comb, int combIdx, int channel,
     float colourDifference = 0.0f;
     if (currentBuzz > 0.0f)
     {
-        float upperCarrier = positionedOutput;
-        for (auto& stage : comb.buzzCarrierLowpass)
-            upperCarrier -= tptLowpass(upperCarrier, buzzHighpassG, stage[channel]);
         const float linearDifference = currentBuzz * buzzColour;
-        const float saturatedDifference = (std::tanh((upperCarrier
-            + currentBuzz * buzzColour) * comb.outputDrive)
-            - std::tanh(upperCarrier * comb.outputDrive)) / comb.outputNormalisation;
-        // Softness removes Buzz's nonlinear saturation excess, but keeps the
-        // linear moving-pickup sidebands — that is the high-frequency sparkle
-        // we want to preserve. S=0 is the exact legacy saturated path.
-        colourDifference = currentSoftMix <= 0.001f
-            ? saturatedDifference
-            : saturatedDifference
-                + currentSoftMix * (linearDifference - saturatedDifference);
+        colourDifference = linearDifference;
+        if (!linearSoftness && currentSoftMix < 1.0f)
+        {
+            float upperCarrier = positionedOutput;
+            for (auto& stage : comb.buzzCarrierLowpass)
+                upperCarrier -= tptLowpass(upperCarrier, buzzHighpassG, stage[channel]);
+            const float saturatedDifference = (saturate((upperCarrier + linearDifference) * comb.outputDrive)
+                - saturate(upperCarrier * comb.outputDrive)) / comb.outputNormalisation;
+            // Fade the nonlinear excess while retaining the moving-pickup sidebands.
+            colourDifference = currentSoftMix <= 0.001f
+                ? saturatedDifference
+                : saturatedDifference + currentSoftMix * (linearDifference - saturatedDifference);
+        }
         for (auto& stage : comb.buzzColourLowpass)
             colourDifference -= tptLowpass(colourDifference, buzzHighpassG, stage[channel]);
     }
@@ -961,6 +1226,8 @@ float Resochord::processCombSample(CombFilter& comb, int combIdx, int channel,
         ? output + colourDifference : output;
 
     if (++comb.writeIndex[channel] == bufSize) comb.writeIndex[channel] = 0;
+    const int nextPickup = pickupWrite + 1;
+    comb.pickupWriteIndex[channel] = nextPickup == static_cast<int>(pickup.size()) ? 0 : nextPickup;
 
     return std::isfinite(colouredOutput) ? colouredOutput : 0.0f;
 }
@@ -1027,6 +1294,7 @@ float Resochord::readCombDelay(const CombFilter& comb, int channel, float delayR
         return 0.0f;
 
     const float safeRatio = std::max(1.0f, delayRatio);
+    const float advance = comb.morphDelayAdvance;
     const float writePosition = static_cast<float>(comb.writeIndex[(size_t) channel]);
 
     if (comb.pitchCrossfadeActive)
@@ -1034,15 +1302,15 @@ float Resochord::readCombDelay(const CombFilter& comb, int channel, float delayR
         const float mix = juce::jlimit(0.0f, 1.0f, comb.pitchCrossfadeMix);
         const float smoothMix = mix * mix * (3.0f - 2.0f * mix);
         const float fromDelay = clampDelaySamples(
-            comb, comb.crossfadeFromDelaySamples / safeRatio);
+            comb, comb.crossfadeFromDelaySamples / safeRatio - advance);
         const float toDelay = clampDelaySamples(
-            comb, comb.crossfadeToDelaySamples / safeRatio);
+            comb, comb.crossfadeToDelaySamples / safeRatio - advance);
         const float fromSample = readDelayLagrange3(buffer, writePosition - fromDelay);
         const float toSample = readDelayLagrange3(buffer, writePosition - toDelay);
         return fromSample + (toSample - fromSample) * smoothMix;
     }
 
-    const float delay = clampDelaySamples(comb, comb.delaySamples / safeRatio);
+    const float delay = clampDelaySamples(comb, comb.delaySamples / safeRatio - advance);
     return readDelayLagrange3(buffer, writePosition - delay);
 }
 
@@ -1424,6 +1692,7 @@ void Resochord::initialisePitchState(CombFilter& comb)
     comb.pitchCrossfadeMix = 1.0f;
     comb.pitchCrossfadeActive = false;
     comb.pitchStateInitialised = !comb.delayBuffer[0].empty();
+    comb.pitchMoving = false;
     comb.pitchSmoothingCacheValid = false;
     updateStringDelay(comb);
 }
@@ -1447,6 +1716,7 @@ void Resochord::setEffectiveFrequencyTarget(CombFilter& comb, float frequencyHz)
     if (std::fabs(newTargetLog - comb.targetLogFrequency) < 1.0e-7f)
         return;
     comb.pitchSmoothingCacheValid = false;
+    comb.pitchMoving = true;
 
     const float semitonesPerNaturalLog = 12.0f / std::log(2.0f);
 
@@ -1477,6 +1747,7 @@ void Resochord::setEffectiveFrequencyTarget(CombFilter& comb, float frequencyHz)
         comb.crossfadeToDelaySamples = clampDelaySamples(
             comb, static_cast<float>(currentSampleRate) / newFrequency);
         comb.pitchCrossfadeMix = 0.0f;
+        comb.secondTapPrimed = false;
         comb.pitchCrossfadeActive = true;
         comb.delaySamples = currentDelay;
         comb.smoothedLogFrequency = std::log(currentFrequency);
@@ -1493,6 +1764,7 @@ bool Resochord::advancePitchState(CombFilter& comb)
     bool delayChanged = false;
     if (comb.pitchCrossfadeActive)
     {
+        comb.secondTapPrimed = true;
         comb.pitchSmoothingCacheValid = false;
         comb.pitchCrossfadeMix = std::min(
             1.0f, comb.pitchCrossfadeMix + pitchCrossfadeIncrement);
@@ -1506,13 +1778,17 @@ bool Resochord::advancePitchState(CombFilter& comb)
             comb.pitchCrossfadeActive = false;
             comb.delaySamples = clampDelaySamples(comb, comb.crossfadeToDelaySamples);
             comb.smoothedLogFrequency = comb.targetLogFrequency;
+            comb.pitchMoving = false;
         }
     }
     else
     {
         const float logError = comb.targetLogFrequency - comb.smoothedLogFrequency;
         if (std::fabs(logError) < 1.0e-7f)
+        {
             comb.smoothedLogFrequency = comb.targetLogFrequency;
+            comb.pitchMoving = false;
+        }
         else
         {
             const float previousLogFrequency = comb.smoothedLogFrequency;
@@ -1526,6 +1802,10 @@ bool Resochord::advancePitchState(CombFilter& comb)
                     static_cast<float>(currentSampleRate) / smoothedFrequency);
                 delayChanged = true;
                 comb.pitchSmoothingCacheValid = true;
+            }
+            else
+            {
+                comb.pitchMoving = false;
             }
         }
     }
@@ -1584,11 +1864,16 @@ void Resochord::updateFeedbackGain(CombFilter& comb)
     if (!comb.feedbackCalibrationValid || comb.targetT60Seconds <= 0.0f)
     {
         comb.feedbackGain = 0.0f;
+        comb.cachedFeedbackPeriod = -1.0f;
         return;
     }
 
-    const float delaySeconds = clampDelaySamples(comb, getPitchTransitionDelay(comb))
-        / static_cast<float>(std::max(1.0, currentSampleRate));
+    const float period = clampDelaySamples(comb, getPitchTransitionDelay(comb));
+    if (period == comb.cachedFeedbackPeriod && comb.targetT60Seconds == comb.cachedFeedbackT60)
+        return;
+    comb.cachedFeedbackPeriod = period;
+    comb.cachedFeedbackT60 = comb.targetT60Seconds;
+    const float delaySeconds = period / static_cast<float>(std::max(1.0, currentSampleRate));
     const float exponent = std::log(0.001f) * delaySeconds / comb.targetT60Seconds;
     comb.feedbackGain = juce::jlimit(0.0f, MAX_FEEDBACK_GAIN, std::exp(exponent));
 }
@@ -1597,9 +1882,14 @@ void Resochord::updateDampingCoefficient(int combIdx)
 {
     if (combIdx >= 0 && combIdx < MAX_COMBS)
     {
-        dampingCoeff[combIdx] = std::exp(
-            -2.0f * juce::MathConstants<float>::pi * combs[combIdx].dampingFreq
-            / static_cast<float>(currentSampleRate));
+        auto& comb = combs[static_cast<std::size_t>(combIdx)];
+        if (comb.dampingFreq != comb.cachedDampingFrequency)
+        {
+            comb.cachedDampingFrequency = comb.dampingFreq;
+            dampingCoeff[combIdx] = std::exp(
+                -2.0f * juce::MathConstants<float>::pi * comb.dampingFreq
+                / static_cast<float>(currentSampleRate));
+        }
         updateStringCoefficients(combIdx);
     }
 }
@@ -1803,20 +2093,38 @@ float Resochord::readStringDelay(CombFilter& comb, int channel) noexcept
 {
     const auto& buffer = comb.delayBuffer[channel];
     if (buffer.empty()) return 0.0f;
-    auto read = [&comb, &buffer, channel](CombFilter::AllpassTap& tap)
+    const float advance = comb.morphDelayAdvance;
+    auto read = [&comb, &buffer, channel, advance](CombFilter::AllpassTap& tap, bool prime)
     {
-        int index = comb.writeIndex[channel] - tap.integerDelay;
-        index %= static_cast<int>(buffer.size());
-        if (index < 0) index += static_cast<int>(buffer.size());
-        const float input = buffer[static_cast<size_t>(index)];
+        const auto size = static_cast<int>(buffer.size());
+        const float offset = advance == 0.0f ? 0.0f
+            : std::clamp(advance, static_cast<float>(tap.integerDelay - size + 2),
+                         static_cast<float>(tap.integerDelay - 2));
+        const int truncation = static_cast<int>(offset);
+        const int integerAdvance = truncation - (offset < static_cast<float>(truncation) ? 1 : 0);
+        const float fraction = offset - static_cast<float>(integerAdvance);
+        const int index = wrapDelayIndex(comb.writeIndex[channel] - tap.integerDelay + integerAdvance, size);
+        float input = buffer[static_cast<std::size_t>(index)];
+        if (fraction != 0.0f)
+        {
+            const int next = index + 1 == size ? 0 : index + 1;
+            input += fraction * (buffer[static_cast<std::size_t>(next)] - input);
+        }
+        if (prime)
+        {
+            tap.previousInput[channel] = input;
+            tap.previousOutput[channel] = input;
+        }
         const float output = tap.coefficient * input + tap.previousInput[channel]
             - tap.coefficient * tap.previousOutput[channel];
         tap.previousInput[channel] = input;
         tap.previousOutput[channel] = output;
         return output;
     };
-    const float first = read(comb.stringTap[0]);
-    const float second = read(comb.stringTap[1]);
+    const float first = read(comb.stringTap[0], false);
+    if (continuousModel && !comb.pitchCrossfadeActive)
+        return first;
+    const float second = read(comb.stringTap[1], continuousModel && !comb.secondTapPrimed);
     if (!comb.pitchCrossfadeActive) return first;
     const float mix = comb.pitchCrossfadeMix;
     return first + (second - first) * mix * mix * (3.0f - 2.0f * mix);

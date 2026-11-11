@@ -302,10 +302,8 @@ void retiredRoutingIdentity()
 }
 void modeMorphContract()
 {
-    // 0.6.22 mode-morph dormancy: parked positions render a subset of mode
-    // engines, so a full-range automated sweep must stay finite, bounded and
-    // sample-continuous, and a long idle in a distant mode (past the 2 s
-    // grace) must morph back to a clean re-ring with no stale-tail ghost.
+    // Model automation changes one feedback/positioned-pickup history
+    // in place. Check a full sweep and a rapid return after holding Dispersion.
     for (double rate : {44100.0, 48000.0})
     {
         DualResonatorProcessor processor;
@@ -349,7 +347,7 @@ void modeMorphContract()
         require(peakStep < juce::jmax(0.05f, 60.0f * averageStep),
             "morph sweep is sample-continuous (no stale-tail jump)");
 
-        // Park in Harmonic, idle in Dispersion past the grace window, return.
+        // Hold Dispersion for several seconds, then return to Harmonic.
         for (int round = 0; round < 40; ++round) renderBlock(0.0f);
         for (int round = 0; round < 900; ++round) renderBlock(2.0f);
         for (int round = 0; round < 40; ++round)
@@ -359,7 +357,7 @@ void modeMorphContract()
             {
                 const float current = block.getSample(0, sample);
                 require(std::isfinite(current) && std::abs(current) < 4.0f,
-                    "morph-back after idle reset re-rings cleanly");
+                    "morph-back after holding Dispersion stays bounded");
             }
         }
     }
@@ -528,7 +526,7 @@ int main(int argc, char** argv)
         {"Fixed parallel / retired controls", retiredRoutingIdentity}, {"Master limiter", masterLimiterContract}, {"G0-B Grid", gridTopology},
         {"Chord follows String 1 register", chordRegisterContract}, {"G0-B Energy", gridEnergyAndReversal},
         {"G0-C Tension", tensionClock}, {"G0-D Infinite", infiniteBoundary}, {"G0-D Inharmonic clock",inharmonicPartitioning},
-        {"G0-B Frozen reference",gridFrozenReference}, {"Mode morph dormancy", modeMorphContract}})
+        {"G0-B Frozen reference",gridFrozenReference}, {"Single-history model morph", modeMorphContract}})
     {
         try { test.second(); std::cout << "PASS " << test.first << '\n'; }
         catch (const std::exception& error) { ++failures; std::cout << "FAIL " << test.first << ": " << error.what() << '\n'; }

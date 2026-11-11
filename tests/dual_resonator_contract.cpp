@@ -8,6 +8,8 @@
 struct ResochordTestAccess
 {
     static float level(const Resochord& engine, int string) { return engine.combs[static_cast<size_t>(string)].level; }
+    static int writePosition(const Resochord& engine) { return engine.combs[0].writeIndex[0]; }
+    static int delayCapacity(const Resochord& engine) { return static_cast<int>(engine.combs[0].delayBuffer[0].size()); }
     static bool linkedDecay(const Resochord& engine, int string)
     {
         const auto& first = engine.combs[0];
@@ -19,9 +21,9 @@ struct ResochordTestAccess
 
 struct ResonatorMaturityAccess
 {
-    static std::array<const Resochord*, 3> strings(const DualResonatorProcessor& processor)
+    static const Resochord& strings(const DualResonatorProcessor& processor)
     {
-        return {&processor.resochord_, &processor.negative_, &processor.dispersion_};
+        return processor.resochord_;
     }
 };
 
@@ -136,28 +138,13 @@ void linkedLevelsContract()
                     input(actual, block * 128); expected.makeCopyOf(actual); silent.makeCopyOf(actual);
                     juce::MidiBuffer midi, expectedMidi, silentMidi;
                     linked.processBlock(actual, midi); reference.processBlock(expected, expectedMidi); muted.processBlock(silent, silentMidi);
-                    // 0.6.22 mode-morph dormancy: only engines with nonzero mode
-                    // weight process, and Link sharing is applied at each engine's
-                    // process head — so the parked-set engines are exactly those
-                    // whose parked state must read linked. The model variants
-                    // above (0 / .37 / 1 / 1.63 / 2) park each engine in turn.
-                    const auto engines = ResonatorMaturityAccess::strings(linked);
-                    const auto needed = [position = model](float mode)
+                    const auto& engine = ResonatorMaturityAccess::strings(linked);
+                    for (int string = 0; string < 6; ++string)
                     {
-                        const float distance = mode < position ? position - mode
-                            : mode > position ? mode - position : 0.0f;
-                        return distance < 0.9999f;
-                    };
-                    const bool running[] = {needed(0.0f), needed(1.0f), needed(2.0f)};
-                    for (size_t index = 0; index < engines.size(); ++index)
-                    {
-                        if (!running[index]) continue;
-                        for (int string = 0; string < 6; ++string)
-                        {
-                            const auto id = "reso_c" + juce::String(string + 1) + "Lv";
-                            require(ResochordTestAccess::level(*engines[index], string) == linked.apvts.getRawParameterValue(id)->load(), "Link overwrote an independent DSP Level");
-                            require(ResochordTestAccess::linkedDecay(*engines[index], string), "Link no longer shares feedback/decay/damping");
-                        }
+                        const auto id = "reso_c" + juce::String(string + 1) + "Lv";
+                        require(ResochordTestAccess::level(engine, string) == linked.apvts.getRawParameterValue(id)->load(),
+                                "Link overwrote an independent DSP Level");
+                        require(ResochordTestAccess::linkedDecay(engine, string), "Link no longer shares feedback/decay/damping");
                     }
                     const float difference = error(actual, expected);
                     if (difference >= 2.0e-6f) std::cerr << "Linked level reference: rate=" << rate << " channels=" << channels << " model=" << model << " block=" << block << " difference=" << difference << '\n';
@@ -350,33 +337,21 @@ void realtimeAndBypass()
 }
 void modeEngineEquivalenceContract()
 {
-    // 0.6.22 mode-morph dormancy supersedes the old "morph equals smoothed
-    // independent always-running tails" identity: an engine whose mode weight
-    // is parked at zero stops rendering (and clears after a 2 s grace), so its
-    // frozen tail can no longer match an always-running reference at sample
-    // exactness. The audible morph is unaffected - a waking engine renders
-    // live from the moment its weight leaves the -80 dB epsilon, and the fade
-    // to full takes one 20 ms smoothing ramp. The invariants that remain are
-    // the ones a listener can hold the product to:
-    //   1. a FRESH instance parked at mode k renders bit-exact the same
-    //      samples as a fresh instance of engine k alone (no morph/mix tax
-    //      on the parked voice), and
-    //   2. automated sweeps and post-idle morph-backs stay finite, bounded
-    //      and sample-continuous (modeMorphContract in the maturity suite).
+    // Cover the three saved anchors and both intermediate positions.
     for (double rate : {44100.0, 48000.0})
         for (int channels : {1, 2})
-            for (int model = 0; model < 3; ++model)
+            for (float model : {0.0f, 0.5f, 1.0f, 1.5f, 2.0f})
             {
                 DualResonatorProcessor parked;
                 setChannels(parked, channels);
                 set(parked, "blend", 0); set(parked, "mix", 1);
-                set(parked, "reso_combMode", static_cast<float>(model));
+                set(parked, "reso_combMode", model);
                 set(parked, "reso_scMode", 4);
                 parked.prepareToPlay(rate, 128);
                 DualResonatorProcessor reference;
                 setChannels(reference, channels);
                 set(reference, "blend", 0); set(reference, "mix", 1);
-                set(reference, "reso_combMode", static_cast<float>(model));
+                set(reference, "reso_combMode", model);
                 set(reference, "reso_scMode", 4);
                 reference.prepareToPlay(rate, 128);
                 for (int blockIndex = 0; blockIndex < 24; ++blockIndex)
@@ -388,7 +363,12 @@ void modeEngineEquivalenceContract()
                     if (blockIndex == 1) midi.addEvent(juce::MidiMessage::noteOn(1, 64, static_cast<juce::uint8>(90)), 37);
                     if (blockIndex == 3) midi.addEvent(juce::MidiMessage::noteOff(1, 64), 103);
                     referenceMidi = midi;
+                    const auto& engine = ResonatorMaturityAccess::strings(parked);
+                    const int writeBefore = ResochordTestAccess::writePosition(engine);
                     parked.processBlock(actual, midi);
+                    require(ResochordTestAccess::writePosition(engine)
+                                == (writeBefore + 128) % ResochordTestAccess::delayCapacity(engine),
+                            "The shared string history must advance once per sample");
                     reference.processBlock(expected, referenceMidi);
                     for (int channel = 0; channel < channels; ++channel)
                         for (int sample = 0; sample < 128; ++sample)
