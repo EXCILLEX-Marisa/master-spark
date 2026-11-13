@@ -4,6 +4,8 @@
 #include <iostream>
 #include <stdexcept>
 
+int runModalPoleCalibration(const juce::File& output);
+
 namespace
 {
 void require(bool okay,const char* message) { if(!okay) throw std::runtime_error(message); }
@@ -85,6 +87,8 @@ int main(int argc,char** argv)
     try
     {
         juce::ScopedJuceInitialiser_GUI gui;
+        if (argc == 3 && juce::String::fromUTF8(argv[1]) == "--modal-pole-calibration")
+            return runModalPoleCalibration(juce::File(juce::String::fromUTF8(argv[2])));
         const bool full=argc==2;
         juce::File root=full?juce::File(juce::String::fromUTF8(argv[1])):juce::File::getSpecialLocation(juce::File::tempDirectory);
         if(full) require(!root.exists() && root.createDirectory().wasOk(),"new research output directory required");

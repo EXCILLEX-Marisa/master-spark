@@ -279,6 +279,21 @@ void stateContract()
         const auto id = dynamic_cast<juce::AudioProcessorParameterWithID*>(param)->paramID;
         require(std::abs(param->getValue() - restored.apvts.getParameter(id)->getValue()) < 1.0e-6f, "both engines and Blend restore together");
     }
+    auto legacy = p.apvts.copyState();
+    legacy.setProperty("schemaVersion", 1, nullptr);
+    legacy.setProperty("dspRevision", 11, nullptr);
+    auto model = legacy.getChildWithProperty("id", "modal_subMode");
+    require(model.isValid(), "legacy model slot remains serialized");
+    const std::array<int, 4> mapped{{0, 1, 1, 2}};
+    for (size_t i = 0; i < mapped.size(); ++i)
+    {
+        model.setProperty("value", static_cast<int>(i), nullptr);
+        juce::MemoryBlock oldProject;
+        juce::AudioProcessor::copyXmlToBinary(*legacy.createXml(), oldProject);
+        restored.setStateInformation(oldProject.getData(), static_cast<int>(oldProject.getSize()));
+        require(restored.apvts.getRawParameterValue("modal_subMode")->load() == static_cast<float>(mapped[i]),
+                "legacy project restores its resonator module");
+    }
     auto wrong = p.apvts.copyState().createXml(); wrong->setTagName("MiawyResochordState");
     juce::MemoryBlock invalid; juce::AudioProcessor::copyXmlToBinary(*wrong, invalid);
     restored.setStateInformation(invalid.getData(), static_cast<int>(invalid.getSize()));

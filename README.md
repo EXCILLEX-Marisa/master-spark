@@ -10,6 +10,8 @@ The optional Windows comparison script, [single_engine_morph.py](tools/resonator
 
 ## Physical modeling research
 
+ModalSynth opens in Modal. The editor exposes the modal controls without a Model selector. Legacy projects and host automation can still recall the standalone Strings and Grid DSP modules. See the [single-mode pitch and decay calibration](docs/research/04-modal-calibration.md).
+
 See the [research roadmap and experiment plans](docs/research/README.md) for the offline coupled-mode study and the longer-term development sequence.
 
 ## Build on Windows

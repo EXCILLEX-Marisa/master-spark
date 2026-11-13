@@ -65,6 +65,7 @@ target_sources(MiawyResonator PRIVATE
     plugins/DualResonator/ResochordParameters.cpp
     plugins/DualResonator/ModalParameters.cpp
     src/dsp/Resochord.cpp src/dsp/ModalSynth.cpp
+    src/dsp/StringResonator.cpp src/dsp/GridMembrane.cpp
     src/dsp/EffectProcessor.cpp src/dsp/ScaleQuantizer.cpp)
 target_include_directories(MiawyResonator PUBLIC
     "${CMAKE_CURRENT_SOURCE_DIR}/src" "${CMAKE_CURRENT_SOURCE_DIR}/plugins/DualResonator")
@@ -90,7 +91,8 @@ if(BUILD_TESTING)
     if(WIN32)
         target_link_libraries(ResonatorCpuSoak PRIVATE psapi)
     endif()
-    add_executable(ResonatorResearchTest tools/resonator_lab/research.cpp)
+    add_executable(ResonatorResearchTest tools/resonator_lab/research.cpp
+        tools/resonator_lab/modal_calibration/render_poles.cpp)
     target_include_directories(ResonatorResearchTest PRIVATE $<TARGET_PROPERTY:MiawyResonator,INCLUDE_DIRECTORIES>)
     target_compile_definitions(ResonatorResearchTest PRIVATE $<TARGET_PROPERTY:MiawyResonator,COMPILE_DEFINITIONS>)
     target_link_libraries(ResonatorResearchTest PRIVATE MiawyResonator MiawyResonatorAssets)
@@ -137,6 +139,7 @@ if(BUILD_TESTING)
         target_link_libraries(${product}EngineTest PRIVATE juce::juce_audio_processors)
         add_test(NAME ${product}_engine COMMAND ${product}EngineTest)
     endforeach()
+    target_sources(ModalSynthEngineTest PRIVATE src/dsp/StringResonator.cpp src/dsp/GridMembrane.cpp)
     # Reuse the generic VST3 host runner, now loading the single combined product.
     add_executable(SingleEffectHostTest tests/single_effect_host.cpp tools/resonator_lab/renderer.cpp)
     target_compile_definitions(SingleEffectHostTest PRIVATE JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_PLUGINHOST_VST3=1)

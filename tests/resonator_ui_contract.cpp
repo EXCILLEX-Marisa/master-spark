@@ -250,7 +250,13 @@ static void adaptiveLayoutContract()
     require(restored.apvts.getRawParameterValue("reso_combLink")->load() == 0
         && restored.apvts.getRawParameterValue("reso_stringLoop")->load() == 0, "explicit Off state survives new defaults");
 
-    // 0.6.21: three models — Modal, Strings (merged Sympathetic+Inharmonic), Grid.
+    // The old parameter still addresses all three saved layouts in the host.
+    std::vector<ParameterControl*> controls;
+    collect(editor, controls);
+    for (const auto* component : controls)
+        require(component->parameterId() != "modal_subMode", "legacy model selector returned to the editor");
+    require(processor.apvts.getRawParameterValue("modal_subMode")->load() == 0.0f,
+            "new projects open in Modal");
     const std::array<juce::StringArray, 3> exclusive {{
         {"modal_shape", "modal_mat", "modal_stretch", "modal_modes", "modal_tension", "modal_decEnv", "modal_stereo"},
         {"modal_pipe"}, {"modal_hitY"}
@@ -270,8 +276,8 @@ static void adaptiveLayoutContract()
             const auto resoId = juce::String(id).replace("modal_", "reso_");
             require(control(editor, id).getBounds() == control(editor, resoId).getBounds(), "shared pitch layout language");
         }
-        for (int other = 0; other < 4; ++other)
-            for (const auto& id : exclusive[static_cast<size_t>(other)])
+        for (const auto& ids : exclusive)
+            for (const auto& id : ids)
             {
                 const bool expected = exclusive[static_cast<size_t>(model)].contains(id);
                 require(control(editor, id).isVisible() == expected, "inactive model parameter visible: " + id);
@@ -369,9 +375,9 @@ static void screenshots(const juce::File& directory)
     DualResonatorEditor editor(processor);
     std::vector<ParameterControl*> controls;
     collect(editor, controls);
-    require(controls.size() == 89 && processor.getParameters().size() == 100, "89 editing surfaces, 100 compatible parameter IDs");
+    require(controls.size() == 88 && processor.getParameters().size() == 100, "88 editing surfaces, 100 compatible parameter IDs");
     for (auto* child : editor.getChildren()) require(dynamic_cast<juce::Viewport*>(child) == nullptr, "no scroll viewport");
-    for (const auto* hidden : {"routing", "bridge", "bodyGain", "reso_crossFb", "reso_oct", "reso_chordTable"})
+    for (const auto* hidden : {"routing", "bridge", "bodyGain", "reso_crossFb", "reso_oct", "reso_chordTable", "modal_subMode"})
         for (auto* item : controls) require(item->parameterId() != hidden, "retired control still present");
     for (auto* item : controls) require(!item->parameterId().startsWith("reso_chInt"), "no per-string scale steps in product UI");
     set(processor, "reso_scMode", 2); set(processor, "reso_chordTable", 0);
@@ -388,7 +394,7 @@ static void screenshots(const juce::File& directory)
     for (const int skin : {0, 1})
         for (const auto size : {juce::Point<int>(1080, 720)})
             for (const bool modal : {false, true})
-                for (int variant = 0; variant < (modal ? 8 : 1); ++variant)
+                for (int variant = 0; variant < (modal ? 6 : 1); ++variant)
                 {
                     const int section = modal ? variant % 2 : 0;
                     const int model = modal ? variant / 2 : 0;
@@ -496,7 +502,7 @@ static void screenshots(const juce::File& directory)
     }
     require(directory.getChildFile("parameters.json").replaceWithText(juce::JSON::toString(parameters)), "parameter manifest");
     require(directory.getChildFile("captures.json").replaceWithText(juce::JSON::toString(captures)), "capture manifest");
-    std::cout << "PASS: 66 fixed-size snapshots, 89 unique controls reachable, 100 stable parameter identities\n";
+    std::cout << "PASS: 54 fixed-size snapshots, 88 unique controls reachable, 100 stable parameter identities\n";
 }
 
 int main(int argc, char** argv)

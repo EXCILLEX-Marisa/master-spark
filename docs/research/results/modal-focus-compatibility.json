@@ -1,0 +1,72 @@
+{
+  "reference_commit": "09d65ad",
+  "passed": true,
+  "reference_sha256": "4e8a0f7a26a1adebccbe74cbbb09ff45d60a5a71473b69f2aebaf149fcf211d9",
+  "candidate_sha256": "82a1bd120ffef6ee6e23859b18cb839c2142abd71edd4231eef1b88d2c778be1",
+  "results": [
+    {
+      "id": "modal_impulse",
+      "rate": 48000,
+      "sample_values": 96000,
+      "nonzero": true,
+      "stimulus_identical": true,
+      "max_abs_difference": 0.0,
+      "bit_identical": true
+    },
+    {
+      "id": "modal_freeze",
+      "rate": 48000,
+      "sample_values": 96000,
+      "nonzero": true,
+      "stimulus_identical": true,
+      "max_abs_difference": 0.0,
+      "bit_identical": true
+    },
+    {
+      "id": "strings_impulse",
+      "rate": 48000,
+      "sample_values": 96000,
+      "nonzero": true,
+      "stimulus_identical": true,
+      "max_abs_difference": 0.0,
+      "bit_identical": true
+    },
+    {
+      "id": "strings_freeze",
+      "rate": 48000,
+      "sample_values": 96000,
+      "nonzero": true,
+      "stimulus_identical": true,
+      "max_abs_difference": 0.0,
+      "bit_identical": true
+    },
+    {
+      "id": "grid_impulse",
+      "rate": 48000,
+      "sample_values": 96000,
+      "nonzero": true,
+      "stimulus_identical": true,
+      "max_abs_difference": 0.0,
+      "bit_identical": true
+    },
+    {
+      "id": "grid_freeze",
+      "rate": 48000,
+      "sample_values": 96000,
+      "nonzero": true,
+      "stimulus_identical": true,
+      "max_abs_difference": 0.0,
+      "bit_identical": true
+    },
+    {
+      "id": "host_model_automation",
+      "rate": 48000,
+      "sample_values": 96000,
+      "nonzero": true,
+      "stimulus_identical": true,
+      "max_abs_difference": 0.0,
+      "bit_identical": true
+    }
+  ],
+  "installed_sha256": "62461e292ac2a72097379e2f3140a606329da667004c8b4bf7f211f670a91048"
+}

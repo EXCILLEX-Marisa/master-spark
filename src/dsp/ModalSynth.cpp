@@ -183,46 +183,8 @@ void ModalSynth::prepare(double sampleRate, int maxBlockSize)
     transientSampleDecay_ = std::pow(0.1f, 1.0f / (0.15f * static_cast<float>(sampleRate)));
     transientPeakDecay_ = std::exp(-1.0f / (0.020f * static_cast<float>(sampleRate)));
 
-    // 初始化 String 子模式延迟线
-    for (int s = 0; s < MAX_STRINGS; ++s)
-        strings[s].init(STRING_DELAY_SIZE);
-
-    // Grid 子模式：构建圆形掩膜 + 邻居表（Dirichlet 边界，界外贡献为 0）
-    {
-        const float center = (kGridN - 1) * 0.5f;
-        const float radius = center + 0.25f;
-        gridActiveCount = 0;
-        for (int j = 0; j < kGridN; ++j)
-            for (int i = 0; i < kGridN; ++i)
-            {
-                const int cell = j * kGridN + i;
-                const bool inside = (i - center) * (i - center) + (j - center) * (j - center)
-                                    <= radius * radius;
-                gridMask[(size_t) cell] = inside ? 1 : 0;
-                if (inside) gridActiveCells[(size_t) gridActiveCount++] = cell;
-            }
-        // Build adjacency only after EVERY mask entry is known. Reading the
-        // right/down mask in the first pass made the Laplacian directional.
-        for (int j = 0; j < kGridN; ++j)
-            for (int i = 0; i < kGridN; ++i)
-            {
-                const int cell = j * kGridN + i;
-                const bool inside = gridMask[(size_t) cell] != 0;
-                int count = 0;
-                const int dirs[4][2] = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
-                for (auto& d : dirs)
-                {
-                    const int ni = i + d[0], nj = j + d[1];
-                    // 界外/掩膜外邻居 → 恒 0 哨兵槽（正确的 Dirichlet 边界）
-                    int neighbor = kGridZeroSlot;
-                    if (ni >= 0 && ni < kGridN && nj >= 0 && nj < kGridN
-                        && gridMask[(size_t) (nj * kGridN + ni)])
-                        neighbor = nj * kGridN + ni;
-                    gridNeighbors[(size_t) cell][(size_t) count++] = neighbor;
-                }
-                gridNeighborCount[(size_t) cell] = (uint8_t) (inside ? 4 : 0);
-            }
-    }
+    legacyStrings.prepare(sampleRate);
+    legacyGrid.prepare(sampleRate);
 
     // 初始化 Excitation Filter 缓冲区
     for (int ch = 0; ch < NUM_CHANNELS; ++ch)
@@ -260,8 +222,6 @@ void ModalSynth::resetMidiState() noexcept
 
 void ModalSynth::reset()
 {
-    inharmonicRng[0].setSeed(123);
-    inharmonicRng[1].setSeed(456);
     // 清零所有模态的滤波器状态
     for (auto& mode : modes)
     {
@@ -271,12 +231,6 @@ void ModalSynth::reset()
             mode.s2[ch] = 0.0f;
         }
     }
-
-    // Grid 子模式：清零位移场（哨兵槽恒 0）
-    gridU.fill(0.0f);
-    gridUp.fill(0.0f);
-    gridCurrentIsU = true;
-    gridTensionEnv = 0.0f;
 
     // 0.6.5 Modal Tension 包络清零，块级乘子回 1（系数在下次 processModal 重算）
     tensionEnv = 0.0f;
@@ -288,9 +242,8 @@ void ModalSynth::reset()
     transientEnvelope = 0.0f;
     tensionControlPhase_ = 0;
 
-    // 重置 String 子模式状态
-    for (int s = 0; s < MAX_STRINGS; ++s)
-        strings[s].reset();
+    legacyStrings.reset();
+    legacyGrid.reset();
 
     // 重置 Excitation Filter 状态
     for (int ch = 0; ch < NUM_CHANNELS; ++ch)
@@ -754,154 +707,25 @@ float ModalSynth::processSample(Mode& mode, int channel, float input)
 // 参数设置
 // ============================================================================
 
-// ============================================================================
-// Grid 子模式：2D FDTD 圆形膜（0.6.1）
-// 离散波动方程（Jacobi 双缓冲）：u_next = g·(2u + λ²_eff·(Σnb − 4u)) − g²·u_prev + force
-// λ 采用方形网格近似映射，不是圆膜基频校准；λ = 2·N·f1/(sr·√2)，步内上限 0.69，
-// 高音高拆 1..4 子步。激励力注入击点，双线性读点 L/R（R 镜像 X）。
-// ============================================================================
-
-void ModalSynth::processGrid(juce::AudioBuffer<float>& buffer,
-                             int numChannels, int numSamples)
+void ModalSynth::processGrid(juce::AudioBuffer<float>& buffer, int numChannels, int numSamples)
 {
-    const float sampleRateF = static_cast<float>(std::max(1.0, currentSampleRate));
+    const float frequency = scaleMode >= 1 ? quantizer.quantize(baseFrequency) : baseFrequency;
+    legacyGrid.process(buffer, dryBuffer, numChannels, numSamples,
+                       {frequency, globalDecay, inharmonicity, excitationPosition,
+                        listeningPosition, currentVelocity, outputGain, dryWet, frozen});
+}
 
-    float effectiveBaseFreq = baseFrequency;
-    if (scaleMode >= 1)
-        effectiveBaseFreq = quantizer.quantize(baseFrequency);
-    effectiveBaseFreq = std::clamp(effectiveBaseFreq, 20.0f, 4000.0f);
-
-    // λ_target = 2·N·f1/(sr·√2)；每步 λ ≤ 0.69（CFL 稳定域），高音高拆子步
-    const float lambdaTarget = 2.0f * (float) kGridN * effectiveBaseFreq
-                             / (sampleRateF * 1.41421356f);
-    // Nonlinear stiffness includes its Jacobian in the CFL budget, not only
-    // the instantaneous wave speed. For k<=0.5, dF/du <= 1+1.125*k times A.
-    const float stiffnessBudget = std::sqrt(1.0f + 0.6f * inharmonicity);
-    const int substeps = (int) std::ceil(std::clamp(lambdaTarget * stiffnessBudget / 0.69f, 1.0f, 4.0f));
-    const float lam = std::min(lambdaTarget, 0.69f * (float) substeps / stiffnessBudget) / (float) substeps;
-    const float lam2 = lam * lam;
-    gridF1 = lam * (float) substeps * sampleRateF * 1.41421356f / (2.0f * (float) kGridN);
-
-    // 阻尼：每步乘 g_step，使每样本衰减 = 10^(−3/(T60·sr))；Freeze = 无损
-    float gStep = 1.0f;
-    if (!frozen)
-    {
-        const float t60 = std::max(globalDecay, 0.01f);
-        gStep = std::pow(10.0f, -3.0f / (t60 * sampleRateF * (float) substeps));
-    }
-
-    // 击点（X = Excitation Pos，Y = Membrane Hit Y）
-    const int hitX = (int) std::round(std::clamp(excitationPosition, 0.0f, 1.0f) * (float) (kGridN - 1));
-    const int hitY = (int) std::round(std::clamp(membraneHitY, 0.0f, 1.0f) * (float) (kGridN - 1));
-    const int hitCell = std::clamp(hitY, 0, kGridN - 1) * kGridN + std::clamp(hitX, 0, kGridN - 1);
-
-    const float readX = std::clamp(listeningPosition, 0.0f, 1.0f) * (float) (kGridN - 1);
-    const float readY = 0.5f * (float) (kGridN - 1);
-    const float readRX = (float) (kGridN - 1) - readX;
-
-    const float velocityScale = 0.2f + 0.8f * currentVelocity;
-
-    float* chL = buffer.getWritePointer(0);
-    float* chR = numChannels > 1 ? buffer.getWritePointer(1) : buffer.getWritePointer(0);
-    const float* dryL = dryBuffer.getNumChannels() > 0 ? dryBuffer.getReadPointer(0) : chL;
-    const float* dryR = dryBuffer.getNumChannels() > 1 ? dryBuffer.getReadPointer(1)
-                                                       : dryBuffer.getReadPointer(0);
-
-    const int readRow = (int) readY;
-    const float readFy = readY - (float) readRow;
-    const int rowA = readRow * kGridN;
-    const int rowB = std::min(readRow + 1, kGridN - 1) * kGridN;
-
-    auto* gridCurrent = gridDisplacement().data();
-    auto* gridPrior = gridPrevious().data();
-    for (int sample = 0; sample < numSamples; ++sample)
-    {
-        const float drive = chL[sample] * velocityScale;
-
-        for (int step = 0; step < substeps; ++step)
-        {
-            // 非线性张力（Inharmonicity 旋钮，0 = 线性理想膜）：
-            // 大振幅处膜面绷紧 → 局部波速上升 → 音高爬升（tam-tam 效应）。
-            // λ²_eff 随Stored energy 平滑增长，钳在 CFL 稳定域内。
-            float lam2Eff = lam2;
-            if (inharmonicity > 0.001f)
-            {
-                // q = u^T A u / N is strain energy, not displacement energy.
-                // F = a(q) A u is the gradient of a bounded-slope potential:
-                // V = N*a0/2*((1+k)q-k*q0*log(1+q/q0)). Unlike delayed
-                // energy-controlled stiffness, it is not an external actuator;
-                // numerical conservation/stability still needs measurement.
-                double strain = 0.0;
-                for (int active = 0; active < gridActiveCount; ++active)
-                {
-                    const int cell = gridActiveCells[(size_t) active];
-                    const double value = gridCurrent[(size_t) cell];
-                    double lap = 4.0 * value;
-                    for (int neighbor : gridNeighbors[(size_t) cell]) lap -= gridCurrent[(size_t) neighbor];
-                    strain += value * lap;
-                }
-                const float q = static_cast<float>(std::max(0.0, strain) / static_cast<double>(kGridCells));
-                gridTensionEnv = q;
-                lam2Eff = lam2 * (1.0f + 0.5f * inharmonicity * q / (q + 0.0001f));
-            }
-
-            // Outside-mask cells start at zero in both banks and are never
-            // excited or written. Preserve their boundary value without
-            // scanning/writing them on every substep.
-            for (int active = 0; active < gridActiveCount; ++active)
-            {
-                const int cell = gridActiveCells[(size_t) active];
-                const float u = gridCurrent[(size_t) cell];
-                const float lap = gridCurrent[(size_t) gridNeighbors[(size_t) cell][0]]
-                                + gridCurrent[(size_t) gridNeighbors[(size_t) cell][1]]
-                                + gridCurrent[(size_t) gridNeighbors[(size_t) cell][2]]
-                                + gridCurrent[(size_t) gridNeighbors[(size_t) cell][3]]
-                                - 4.0f * u;
-                // Poles have radius gStep (amplitude decay), not sqrt(gStep).
-                // Multiplying the entire old recurrence by gStep doubled T60.
-                float un = (2.0f * u + lam2Eff * lap) * gStep
-                    - gStep * gStep * gridPrior[(size_t) cell];
-                // A force enters u_next, not u_current: the latter also
-                // drives neighbouring cells before the stencil is evaluated.
-                if (cell == hitCell) un += drive * lam2;
-                gridPrior[(size_t) cell] = un;
-            }
-            // Same recurrence and float operation order; swap two roles
-            // instead of copying 401 floats in each direction per substep.
-            std::swap(gridCurrent, gridPrior);
-            gridCurrentIsU = !gridCurrentIsU;
-            gridCurrent[kGridZeroSlot] = gridPrior[kGridZeroSlot] = 0.0f;
-
-        }
-
-        // 双线性读点（L 在听点，R 镜像 X——鼓面另一侧拾音）
-        const float gx = std::clamp(readX, 0.0f, (float) (kGridN - 1));
-        const int x0 = (int) gx;
-        const float fx = gx - (float) x0;
-        const int x1 = std::min(x0 + 1, kGridN - 1);
-        const float sampleL = (gridCurrent[(size_t) (rowA + x0)] * (1.0f - readFy)
-                             + gridCurrent[(size_t) (rowB + x0)] * readFy) * (1.0f - fx)
-                            + (gridCurrent[(size_t) (rowA + x1)] * (1.0f - readFy)
-                             + gridCurrent[(size_t) (rowB + x1)] * readFy) * fx;
-        const int rx0 = (int) readRX;
-        const float rfx = readRX - (float) rx0;
-        const int rx1 = std::min(rx0 + 1, kGridN - 1);
-        const float sampleR = (gridCurrent[(size_t) (rowA + rx0)] * (1.0f - readFy)
-                             + gridCurrent[(size_t) (rowB + rx0)] * readFy) * (1.0f - rfx)
-                            + (gridCurrent[(size_t) (rowA + rx1)] * (1.0f - readFy)
-                             + gridCurrent[(size_t) (rowB + rx1)] * readFy) * rfx;
-
-        const float wetL = sampleL * outputGain;
-        const float wetR = sampleR * outputGain;
-        chL[sample] = dryL[sample] * (1.0f - dryWet) + wetL * dryWet;
-        if (numChannels > 1)
-            chR[sample] = dryR[sample] * (1.0f - dryWet) + wetR * dryWet;
-    }
+void ModalSynth::processStrings(juce::AudioBuffer<float>& buffer, int numChannels, int numSamples)
+{
+    legacyStrings.process(buffer, dryBuffer, numChannels, numSamples,
+                          {baseFrequency, globalDecay, brightnessParam, spreadParam,
+                           inharmonicity, currentVelocity, outputGain, dryWet},
+                          scaleMode >= 1 ? &quantizer : nullptr);
 }
 
 void ModalSynth::setMembraneHitY(float y)
 {
-    membraneHitY = std::isfinite(y) ? std::clamp(y, 0.0f, 1.0f) : 0.5f;
+    legacyGrid.setHitY(y);
 }
 
 void ModalSynth::setFrequency(float freqHz)
@@ -1381,104 +1205,6 @@ void ModalSynth::recalculateCoefficients()
 }
 
 // ============================================================================
-// String 子模式 — DelayLine / DampingFilter / StringVoice 实现
-// ============================================================================
-
-float ModalSynth::DelayLine::readHermite(int channel, float delaySamples) const
-{
-    const int bufSize = static_cast<int>(buffer[channel].size());
-    if (bufSize < 4) return 0.0f;
-
-    // 限制延迟范围，留出 Hermite 4 点空间
-    if (delaySamples < 1.0f) delaySamples = 1.0f;
-    if (delaySamples > static_cast<float>(bufSize - 3))
-        delaySamples = static_cast<float>(bufSize - 3);
-
-    const float readPos = static_cast<float>(writeIndex[channel]) - delaySamples;
-    int idx0 = static_cast<int>(std::floor(readPos)) - 1;
-    float frac = readPos - std::floor(readPos);
-
-    auto wrap = [&](int i) -> int {
-        i = i % bufSize;
-        return (i < 0) ? i + bufSize : i;
-    };
-
-    float xm1 = buffer[channel][wrap(idx0)];
-    float x0  = buffer[channel][wrap(idx0 + 1)];
-    float x1  = buffer[channel][wrap(idx0 + 2)];
-    float x2  = buffer[channel][wrap(idx0 + 3)];
-
-    float c = (x1 - xm1) * 0.5f;
-    float v = x0 - x1;
-    float w = c + v;
-    float a = w + v + (x2 - x0) * 0.5f;
-    float b = w + a;
-
-    return ((a * frac - b) * frac + c) * frac + x0;
-}
-
-float ModalSynth::DelayLine::read(int channel, float delaySamples) const
-{
-    const int bufSize = static_cast<int>(buffer[channel].size());
-    int readIdx = writeIndex[channel] - static_cast<int>(std::round(delaySamples));
-    readIdx = readIdx % bufSize;
-    if (readIdx < 0) readIdx += bufSize;
-    return buffer[channel][readIdx];
-}
-
-float ModalSynth::DampingFilter::process(int channel, float input)
-{
-    // FIR 部分：一阶低通混合（brightness 控制平均权重）+ 增益衰减
-    float firOut = (input + prevInput[channel]) * 0.5f * brightness
-                 + input * (1.0f - brightness);
-    prevInput[channel] = input;
-    firOut *= dampingCoeff;
-
-    // IIR 一阶低通
-    iirLP[channel] += iirFreq * (firOut - iirLP[channel]);
-    return iirLP[channel];
-}
-
-void ModalSynth::DampingFilter::configure(float dampCoeff, float bright, float cutoffNorm)
-{
-    dampingCoeff = std::clamp(dampCoeff, 0.0f, 0.9999f);
-    brightness   = std::clamp(bright,    0.0f, 1.0f);
-    iirFreq      = std::clamp(cutoffNorm * 2.0f, 0.0f, 0.999f);
-}
-
-void ModalSynth::DampingFilter::reset()
-{
-    prevInput.fill(0.0f);
-    iirLP.fill(0.0f);
-}
-
-void ModalSynth::StringVoice::init(int delaySize)
-{
-    delayLine.init(delaySize);
-    damping.reset();
-    stretchAP.reset();
-    curvedBridge.fill(0.0f);
-    dispersionNoise.fill(0.0f);
-    dcBlockX.fill(0.0f);
-    dcBlockY.fill(0.0f);
-    outSample.fill(0.0f);
-}
-
-void ModalSynth::StringVoice::reset()
-{
-    delayLine.reset();
-    damping.reset();
-    stretchAP.reset();
-    curvedBridge.fill(0.0f);
-    dispersionNoise.fill(0.0f);
-    dcBlockX.fill(0.0f);
-    dcBlockY.fill(0.0f);
-    outSample.fill(0.0f);
-}
-
-// ============================================================================
-// R9.1 Issue 1: 谐波饱和（成员函数形式）
-// ============================================================================
 // 原为 processModal 内部 lambda。现在作为 excitation 链路的一步，
 // 在 Excitation Filter 和 resonator/string 子模式之间统一调用。
 // 算法未改动：drive=1+harmonicEnhance*7、tanh(wet*drive)/tanh(drive)、
@@ -1489,185 +1215,6 @@ float ModalSynth::applyHarmonicEnhance(float wet, float drive, float normalisati
     const float saturated = std::tanh(wet * drive) / normalisation;
     return wet * (1.0f - harmonicEnhance) + saturated * harmonicEnhance;
 }
-
-// ============================================================================
-// Strings 子模式（0.6.21 合并原 Sympathetic + Inharmonic）
-// 一根色散主弦（allpass 色散 + 弯桥 + 色散噪声，inharmonicity 全参数生效）
-// 耦合驱动一组共鸣弦（semitone 展开调弦）——一根演奏弦带一套共鸣弦的物理结构。
-// ============================================================================
-
-void ModalSynth::processStrings(juce::AudioBuffer<float>& buffer,
-                                int numChannels, int numSamples)
-{
-    // 共鸣弦相对于主弦的半音偏移（围绕基频的八度/五度展开）
-    static const float semitoneOffsets[MAX_STRINGS] = {
-        0.0f, -12.0f, -7.02f, 7.02f, 12.0f, 5.0f, 19.02f
-    };
-    activeStrings = MAX_STRINGS;
-
-    float effectiveBaseFreq = baseFrequency;
-    if (scaleMode >= 1)
-        effectiveBaseFreq = quantizer.quantize(baseFrequency);
-
-    const float sampleRateF = static_cast<float>(currentSampleRate);
-
-    // Rings-style infinite-decay crossfade（主弦与共鸣弦共用）:
-    // decay >= 9.5 s 后环增益滑向自持。
-    const float toInfinite = std::clamp(20.0f * (globalDecay - 9.5f), 0.0f, 1.0f);
-
-    // ---- 主弦（strings[0]）：色散参数 ----
-    strings[0].frequency = std::clamp(effectiveBaseFreq, 20.0f, 10000.0f);
-    float baseDelay = sampleRateF / strings[0].frequency;
-    baseDelay = std::clamp(baseDelay, 8.0f, static_cast<float>(STRING_DELAY_SIZE - 8));
-    strings[0].delay = baseDelay;
-
-    float rt60 = globalDecay * sampleRateF;
-    float mainFeedback = std::pow(10.0f, -3.0f * baseDelay / std::max(rt60, 1.0f));
-    mainFeedback = std::clamp(mainFeedback, 0.0f, 0.9995f);
-
-    float bright = std::clamp(brightnessParam * 0.5f, 0.0f, 1.0f);
-    bright = bright * bright;
-    float cutoff = std::min(
-        strings[0].frequency * std::pow(2.0f, brightnessParam * 2.0f),
-        sampleRateF * 0.499f);
-    if (toInfinite > 0.0f)
-    {
-        mainFeedback += toInfinite * (0.99999f - mainFeedback);
-        bright += toInfinite * (1.0f - bright);
-        cutoff += toInfinite * (sampleRateF * 0.499f - cutoff);
-    }
-    strings[0].damping.configure(mainFeedback, bright, cutoff / sampleRateF);
-
-    // Dispersion 参数（inharmonicity 0~1 映射到 -1~+1）
-    float dispersion = inharmonicity * 2.0f - 1.0f;
-    float stretchPoint = (dispersion > 0.0f)
-        ? dispersion * (2.0f - dispersion) * 0.475f
-        : 0.0f;
-    float noiseAmount = (dispersion > 0.75f) ? 4.0f * (dispersion - 0.75f) : 0.0f;
-    noiseAmount = noiseAmount * noiseAmount * 0.025f;
-    float bridgeCurving = (dispersion < 0.0f) ? -dispersion : 0.0f;
-    bridgeCurving = bridgeCurving * bridgeCurving * 0.01f;
-    float apGain = stretchPoint / (1.0f - stretchPoint + 1.0e-6f);
-
-    // 色散噪声调制带宽（随亮度收窄，与原 Inharmonic 弦一致）
-    float noiseFilter = std::pow(2.0f, (brightnessParam - 1.0f) * 4.0f);
-    noiseFilter = std::clamp(noiseFilter, 0.001f, 1.0f);
-
-    // ---- 共鸣弦组（strings[1..]）----
-    const float couplingGain = 0.2f / static_cast<float>(activeStrings);
-    for (int s = 1; s < activeStrings; ++s)
-    {
-        float offset = semitoneOffsets[s] * spreadParam;
-        float freq = effectiveBaseFreq * std::pow(2.0f, offset / 12.0f);
-        if (scaleMode >= 1)
-            freq = quantizer.quantize(freq);
-        strings[s].frequency = std::clamp(freq, 20.0f, 10000.0f);
-
-        float delay = sampleRateF / strings[s].frequency;
-        delay = std::clamp(delay, 4.0f, static_cast<float>(STRING_DELAY_SIZE - 4));
-        strings[s].delay = delay;
-
-        float feedbackCoeff = std::pow(10.0f, -3.0f * delay / std::max(rt60, 1.0f));
-        feedbackCoeff = std::clamp(feedbackCoeff, 0.0f, 0.9995f);
-
-        float sympBright = std::clamp(brightnessParam * 0.5f, 0.0f, 1.0f);
-        sympBright = sympBright * sympBright;
-        float sympCutoff = std::min(
-            strings[s].frequency * std::pow(2.0f, brightnessParam * 2.0f),
-            sampleRateF * 0.499f);
-        if (toInfinite > 0.0f)
-        {
-            feedbackCoeff += toInfinite * (0.99999f - feedbackCoeff);
-            sympBright += toInfinite * (1.0f - sympBright);
-            sympCutoff += toInfinite * (sampleRateF * 0.499f - sympCutoff);
-        }
-        strings[s].damping.configure(feedbackCoeff, sympBright, sympCutoff / sampleRateF);
-
-        float sympatheticDamping = std::clamp(0.7f + globalDecay * 0.027f, 0.0f, 0.9999f);
-        strings[s].damping.dampingCoeff *= sympatheticDamping;
-    }
-
-    for (int ch = 0; ch < numChannels; ++ch)
-    {
-        auto* channelData = buffer.getWritePointer(ch);
-        const auto* dryData = (ch < dryBuffer.getNumChannels())
-                              ? dryBuffer.getReadPointer(ch) : channelData;
-
-        for (int sample = 0; sample < numSamples; ++sample)
-        {
-            const float filteredInput = channelData[sample];
-            const float dryInput = dryData[sample];
-            float exciteIn = filteredInput * (0.2f + 0.8f * currentVelocity);
-
-            // ---- 主弦：色散弦机制 + 外部激励 ----
-            float currentDelay = strings[0].delay;
-
-            // 色散噪声调制
-            float noise = 2.0f * inharmonicRng[(size_t) ch].nextFloat() - 1.0f;
-            noise *= 1.0f / (0.2f + noiseFilter);
-            strings[0].dispersionNoise[(size_t) ch] += noiseFilter
-                * (noise - strings[0].dispersionNoise[(size_t) ch]);
-
-            float delayFM = 1.0f;
-            delayFM += strings[0].dispersionNoise[(size_t) ch] * noiseAmount;
-            delayFM -= strings[0].curvedBridge[(size_t) ch] * bridgeCurving;
-            currentDelay *= delayFM;
-            currentDelay = std::clamp(currentDelay, 8.0f,
-                                      static_cast<float>(STRING_DELAY_SIZE - 8));
-
-            float apDelay = currentDelay * stretchPoint;
-            float mainDelay = currentDelay - apDelay;
-
-            float mainS;
-            if (apDelay >= 4.0f && mainDelay >= 4.0f)
-            {
-                mainS = strings[0].delayLine.readHermite(ch, mainDelay);
-                mainS = strings[0].stretchAP.process(ch, mainS, apGain);
-            }
-            else
-            {
-                mainS = strings[0].delayLine.readHermite(ch, currentDelay);
-            }
-
-            // DC blocker（负色散时混入）
-            float sAC = mainS;
-            float dcY = sAC - strings[0].dcBlockX[ch]
-                       + 0.995f * strings[0].dcBlockY[ch];
-            strings[0].dcBlockX[ch] = sAC;
-            strings[0].dcBlockY[ch] = dcY;
-            float acBlockAmount = (dispersion < 0.0f) ? -dispersion : 0.0f;
-            mainS += acBlockAmount * (dcY - mainS);
-
-            // 弯桥状态更新
-            float value = std::fabs(mainS) - 0.025f;
-            float sign = (mainS > 0.0f) ? 1.0f : -1.5f;
-            strings[0].curvedBridge[(size_t) ch] = (std::fabs(value) + value) * sign;
-
-            mainS += exciteIn;
-            mainS = strings[0].damping.process(ch, mainS);
-            if (pipeMode) mainS = -mainS;
-            strings[0].delayLine.write(ch, mainS);
-            strings[0].outSample[ch] = mainS;
-
-            // ---- 共鸣弦组：仅接收主弦耦合 ----
-            float coupling = strings[0].outSample[ch] * couplingGain;
-            float sympatheticSum = 0.0f;
-            for (int st = 1; st < activeStrings; ++st)
-            {
-                float s = strings[st].delayLine.readHermite(ch, strings[st].delay);
-                s += coupling;
-                s = strings[st].damping.process(ch, s);
-                if (pipeMode) s = -s;
-                strings[st].delayLine.write(ch, s);
-                sympatheticSum += s;
-            }
-
-            const float wetOut = (mainS * 0.5f + sympatheticSum * 0.08f) * outputGain;
-            channelData[sample] = dryInput * (1.0f - dryWet) + wetOut * dryWet;
-        }
-    }
-}
-
 
 // SubMode 设置
 // ============================================================================
@@ -1685,7 +1232,7 @@ void ModalSynth::setSubMode(int mode)
 
 void ModalSynth::setPipeMode(bool enabled)
 {
-    pipeMode = enabled;
+    legacyStrings.setPipeMode(enabled);
 }
 
 void ModalSynth::setStretch(float stretch)
@@ -1711,7 +1258,7 @@ int ModalSynth::getPublishedResonanceCount() const noexcept
     if (currentSubMode == SubMode::GridMembrane)
         return 1;
 
-    return std::min(activeStrings, MAX_STRINGS);
+    return legacyStrings.resonanceCount();
 }
 
 float ModalSynth::getPublishedResonanceFrequencyHz(int index) const noexcept
@@ -1730,9 +1277,9 @@ float ModalSynth::getPublishedResonanceFrequencyHz(int index) const noexcept
     }
 
     if (currentSubMode == SubMode::GridMembrane)
-        return index == 0 ? std::max(20.0f, gridF1) : 0.0f;
+        return index == 0 ? std::max(20.0f, legacyGrid.fundamentalHz()) : 0.0f;
 
-    return strings[static_cast<size_t>(index)].frequency;
+    return legacyStrings.frequencyHz(index);
 }
 
 // ============================================================================

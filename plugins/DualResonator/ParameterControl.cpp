@@ -103,7 +103,6 @@ ParameterControl::ParameterControl(juce::AudioProcessorValueTreeState& state, ju
         {"reso_evenLevel", "Adaptive tail levelling: raises quiet decaying resonance relative to loud early resonance. Higher values make sustained details more audible; not a fixed compressor on the dry input."},
         {"reso_shimmer", "Adds stereo width and a longer tail using the original Shimmer mechanisms: a stronger right-channel Buzz pickup phase offset for decorrelation, a stronger level-linked feedback Swell, and a 6.8 kHz sparkle shelf. Zero is the exact legacy voice."},
         {"reso_bowPressure", "Bowing friction pressure, updated smoothly while audio plays. Works with Bow amount; does not create an always-on noise source when the input is silent."},
-        {"modal_subMode", "Select the resonating body algorithm: Modal, Sympathetic, Inharmonic or Grid. Model changes can alter the harmonic structure and decay behaviour."},
         {"modal_freq", "Fundamental tuning of the modal body in Hz. Pitch mode, Root and Scale can quantize it or let MIDI determine the played pitch."},
         {"modal_decay", "Resonance decay time in seconds. Material, Brightness and Decay envelope shape how individual modes fade; Freeze can extend the tail independently."},
         {"modal_shape", "Continuously morphs body geometry and its modal frequency pattern. Intermediate values blend adjacent shapes without a hard model switch."},

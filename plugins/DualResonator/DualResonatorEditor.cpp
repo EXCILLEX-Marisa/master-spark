@@ -55,7 +55,7 @@ public:
                 addAndMakeVisible(button);
             }
             primary_ = {add("modal_scMode", "Pitch mode"), add("modal_scRoot", "Root"), add("modal_scType", "Scale"),
-                add("modal_freq", "Frequency", Style::Frequency), add("modal_subMode", "Model")};
+                add("modal_freq", "Frequency", Style::Frequency)};
             const auto addUnique = [this](const Field& field, Style style)
             {
                 if (modalControls_.find(field.id) == modalControls_.end())
@@ -143,7 +143,7 @@ public:
             const bool hammer = processor_.apvts.getRawParameterValue("modal_hammer")->load() > 0.0f;
             if (model != modalModel_ || filter != modalFilter_ || exciter != midiEnabled_ || hammer != hammerEnabled_)
             {
-                modalModel_ = juce::jlimit(0, 3, model);
+                modalModel_ = juce::jlimit(0, 2, model);
                 modalFilter_ = filter;
                 midiEnabled_ = exciter;
                 hammerEnabled_ = hammer;
@@ -176,7 +176,6 @@ public:
             primary_[1]->setBounds(184, 8, 94, 72);
             primary_[2]->setBounds(292, 8, 264, 72);
             primary_[3]->setBounds(580, 8, 264, 72);
-            primary_[4]->setBounds(872, 8, 172, 72);
             for (size_t index = 0; index < sectionButtons_.size(); ++index)
                 sectionButtons_[index].setBounds(12 + static_cast<int>(index) * 166, 94, 158, 30);
             layoutModal();
@@ -223,7 +222,7 @@ public:
                 selected_ == 0 ? 304.0f : 504.0f, 382.0f, 6.0f);
             graphics.setColour(colors.modal);
             graphics.setFont(ResonatorLookAndFeel::font(12.0f));
-            static const char* titles[] {"MODAL BODY", "SYMPATHETIC STRINGS", "INHARMONIC STRING", "GRID MEMBRANE"};
+            static const char* titles[] {"MODAL BODY", "LEGACY STRINGS", "LEGACY GRID MEMBRANE"};
             graphics.drawText(selected_ == 0 ? titles[juce::jlimit(0, 2, modalModel_)] : "MIDI EXCITER", 24, 148, 400, 22, juce::Justification::centredLeft);
             graphics.drawText(selected_ == 0 ? "DRIVE / INPUT FILTER" : "MIDI EXPRESSION",
                 selected_ == 0 ? 764 : 568, 148, 260, 22, juce::Justification::centredLeft);

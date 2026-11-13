@@ -1,0 +1,163 @@
+{
+  "passed": true,
+  "target_hz": 220,
+  "target_t60_s": 3,
+  "matlab": "25.2.0.2998904 (R2025b)",
+  "python": "3.13.3",
+  "scipy": "1.18.1",
+  "numpy": "2.5.3",
+  "hashes": {
+    "coefficients.csv": "beb7de1e84b85648f712460316650d5d1c28a935203b925e7794c82806d32c17",
+    "matlab-poles.csv": "29d36c826400768719ee922393cebacafff990a84ab305ed2a3e140753912175",
+    "poles-44100.wav": "6f9d5ea9916bd5bb548caaaedb0bb432ab270e09570ce0dbe1175e093c0a0dcc",
+    "poles-48000.wav": "4e3f651d1f1c3ab3d1c4776e48c53817953fce5bae2a9227eb67494f09a88d38",
+    "poles-96000.wav": "fd52a573c9e37dff62273f075779b8c57123970aed76173399e2bfffcc217c3b",
+    "poles-192000.wav": "fdeca6c8dcb14541ac1f69b4056ed91d3f2a79cdc731ba6694b6a7a7576454a5"
+  },
+  "results": [
+    {
+      "rate": 44100,
+      "method": "rbj",
+      "matlab_hz": 220.004844319199,
+      "matlab_t60": 2.99979423819356,
+      "numpy_hz": 220.00484431919887,
+      "numpy_t60": 2.9997942381935583,
+      "wave_hz": 220.0048247385468,
+      "wave_t60": 2.9998228444082407,
+      "target_error_cents": 0.03796663664025701,
+      "target_t60_error_percent": -0.005905186391974571,
+      "checks": {
+        "matlab_agreement": true,
+        "target": true,
+        "wave_agreement": true
+      }
+    },
+    {
+      "rate": 44100,
+      "method": "explicit",
+      "matlab_hz": 220.000000000002,
+      "matlab_t60": 3.00000000000372,
+      "numpy_hz": 220.00000000000202,
+      "numpy_t60": 3.0000000000037175,
+      "wave_hz": 220.0000000002368,
+      "wave_t60": 3.000000000022885,
+      "target_error_cents": 1.8636254028583634e-09,
+      "target_t60_error_percent": 7.628342402199451e-10,
+      "normalized_peak_difference_scipy_dfii": 4.3583875902044e-08,
+      "checks": {
+        "matlab_agreement": true,
+        "target": true,
+        "wave_agreement": true,
+        "scipy_wave_agreement": true
+      }
+    },
+    {
+      "rate": 48000,
+      "method": "rbj",
+      "matlab_hz": 219.991252961029,
+      "matlab_t60": 3.00101887851051,
+      "numpy_hz": 219.99125296102937,
+      "numpy_t60": 3.001018878510506,
+      "wave_hz": 219.99124877551967,
+      "wave_t60": 3.0008772120050153,
+      "target_error_cents": -0.06886690512842016,
+      "target_t60_error_percent": 0.02924040016718532,
+      "checks": {
+        "matlab_agreement": true,
+        "target": true,
+        "wave_agreement": true
+      }
+    },
+    {
+      "rate": 48000,
+      "method": "explicit",
+      "matlab_hz": 219.999999999985,
+      "matlab_t60": 3.00000000001025,
+      "numpy_hz": 219.99999999998454,
+      "numpy_t60": 3.00000000001025,
+      "wave_hz": 219.99999999979312,
+      "wave_t60": 2.99999999998254,
+      "target_error_cents": -1.6279813492395067e-09,
+      "target_t60_error_percent": -5.819900117387533e-10,
+      "normalized_peak_difference_scipy_dfii": 4.7400364205497675e-08,
+      "checks": {
+        "matlab_agreement": true,
+        "target": true,
+        "wave_agreement": true,
+        "scipy_wave_agreement": true
+      }
+    },
+    {
+      "rate": 96000,
+      "method": "rbj",
+      "matlab_hz": 219.990820144058,
+      "matlab_t60": 3.00295723080782,
+      "numpy_hz": 219.99082014405812,
+      "numpy_t60": 3.002957230807824,
+      "wave_hz": 219.9908469128909,
+      "wave_t60": 3.003339608603195,
+      "target_error_cents": -0.07202938956948542,
+      "target_t60_error_percent": 0.11132028677316441,
+      "checks": {
+        "matlab_agreement": true,
+        "target": true,
+        "wave_agreement": true
+      }
+    },
+    {
+      "rate": 96000,
+      "method": "explicit",
+      "matlab_hz": 219.999999999989,
+      "matlab_t60": 2.99999999996351,
+      "numpy_hz": 219.99999999998886,
+      "numpy_t60": 2.999999999977395,
+      "wave_hz": 220.00000000001629,
+      "wave_t60": 2.999999999938299,
+      "target_error_cents": 1.2800892309243938e-10,
+      "target_t60_error_percent": -2.0566992553483487e-09,
+      "normalized_peak_difference_scipy_dfii": 4.737253876712191e-08,
+      "checks": {
+        "matlab_agreement": true,
+        "target": true,
+        "wave_agreement": true,
+        "scipy_wave_agreement": true
+      }
+    },
+    {
+      "rate": 192000,
+      "method": "rbj",
+      "matlab_hz": 220.177752373065,
+      "matlab_t60": 2.99554152386695,
+      "numpy_hz": 220.17775237306543,
+      "numpy_t60": 2.995541523866951,
+      "wave_hz": 220.17768995279033,
+      "wave_t60": 2.9954883747000336,
+      "target_error_cents": 1.3977215119209565,
+      "target_t60_error_percent": -0.15038750999888384,
+      "checks": {
+        "matlab_agreement": true,
+        "target": true,
+        "wave_agreement": true
+      }
+    },
+    {
+      "rate": 192000,
+      "method": "explicit",
+      "matlab_hz": 220.000000000079,
+      "matlab_t60": 2.99999999997187,
+      "numpy_hz": 220.00000000007853,
+      "numpy_t60": 2.9999999999718745,
+      "wave_hz": 220.00000000000048,
+      "wave_t60": 3.0000000000359464,
+      "target_error_cents": 3.844111804577897e-12,
+      "target_t60_error_percent": 1.1982193015569464e-09,
+      "normalized_peak_difference_scipy_dfii": 5.2701683786660865e-08,
+      "checks": {
+        "matlab_agreement": true,
+        "target": true,
+        "wave_agreement": true,
+        "scipy_wave_agreement": true
+      }
+    }
+  ]
+}

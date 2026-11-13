@@ -7,15 +7,15 @@
 
 struct ResonatorMaturityAccess
 {
-    static auto& mask(ModalSynth& engine) { return engine.gridMask; }
-    static auto& neighbors(ModalSynth& engine) { return engine.gridNeighbors; }
+    static auto& mask(ModalSynth& engine) { return engine.legacyGrid.gridMask; }
+    static auto& neighbors(ModalSynth& engine) { return engine.legacyGrid.gridNeighbors; }
     static float envelope(ModalSynth& engine) { return engine.tensionEnv; }
-    static float damping(ModalSynth& engine) { return engine.strings[0].damping.dampingCoeff; }
-    static float cutoff(ModalSynth& engine) { return engine.strings[0].damping.iirFreq; }
+    static float damping(ModalSynth& engine) { return engine.legacyStrings.strings[0].damping.dampingCoeff; }
+    static float cutoff(ModalSynth& engine) { return engine.legacyStrings.strings[0].damping.iirFreq; }
     static float internalPeak(ModalSynth& engine)
     {
         float result = 0;
-        for (auto& voice : engine.strings)
+        for (auto& voice : engine.legacyStrings.strings)
         {
             for (auto& channel : voice.delayLine.buffer)
                 for (float value : channel) { if (!std::isfinite(value)) return std::numeric_limits<float>::infinity(); result = std::max(result,std::abs(value)); }
@@ -24,8 +24,8 @@ struct ResonatorMaturityAccess
         return result;
     }
     static ModalSynth& body(DualResonatorProcessor& processor) { return processor.modal_; }
-    static auto& displacement(ModalSynth& engine) { return engine.gridDisplacement(); }
-    static auto& previous(ModalSynth& engine) { return engine.gridPrevious(); }
+    static auto& displacement(ModalSynth& engine) { return engine.legacyGrid.gridDisplacement(); }
+    static auto& previous(ModalSynth& engine) { return engine.legacyGrid.gridPrevious(); }
     static void gridStep(ModalSynth& engine)
     {
         juce::AudioBuffer<float> buffer(1, 1); buffer.clear();

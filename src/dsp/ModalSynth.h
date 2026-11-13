@@ -1,6 +1,8 @@
 #pragma once
 
 #include "EffectProcessor.h"
+#include "GridMembrane.h"
+#include "StringResonator.h"
 #include "ScaleQuantizer.h"
 #include <array>
 #include <vector>
@@ -289,99 +291,6 @@ private:
     };
 
     // ========================================================================
-    // String 子模式的内部 DSP 结构（Sympathetic / Inharmonic 共用核心）
-    // ========================================================================
-
-    static constexpr int MAX_STRINGS = 7;
-    static constexpr int STRING_DELAY_SIZE = 4096;
-
-    /** 延迟线（带 Hermite 4 点插值） */
-    struct DelayLine
-    {
-        std::array<std::vector<float>, NUM_CHANNELS> buffer;
-        std::array<int, NUM_CHANNELS> writeIndex = {0, 0};
-
-        void init(int size)
-        {
-            for (int ch = 0; ch < NUM_CHANNELS; ++ch)
-            {
-                buffer[ch].assign(size, 0.0f);
-                writeIndex[ch] = 0;
-            }
-        }
-
-        void reset()
-        {
-            for (int ch = 0; ch < NUM_CHANNELS; ++ch)
-            {
-                std::fill(buffer[ch].begin(), buffer[ch].end(), 0.0f);
-                writeIndex[ch] = 0;
-            }
-        }
-
-        void write(int channel, float sample)
-        {
-            const int sz = static_cast<int>(buffer[channel].size());
-            buffer[channel][writeIndex[channel]] = sample;
-            writeIndex[channel] = (writeIndex[channel] + 1) % sz;
-        }
-
-        float readHermite(int channel, float delaySamples) const;
-        float read(int channel, float delaySamples) const;
-    };
-
-    /** Allpass 滤波器（用于色散） */
-    struct AllpassFilter
-    {
-        std::array<float, NUM_CHANNELS> state = {0.0f, 0.0f};
-
-        float process(int channel, float input, float gain)
-        {
-            float output = -gain * input + state[channel];
-            state[channel] = input + gain * output;
-            return output;
-        }
-
-        void reset() { state.fill(0.0f); }
-    };
-
-    /** FIR + IIR 混合阻尼滤波器 */
-    struct DampingFilter
-    {
-        float dampingCoeff = 0.5f;
-        float brightness = 0.5f;
-        std::array<float, NUM_CHANNELS> prevInput = {0.0f, 0.0f};
-
-        float iirFreq = 0.25f;
-        std::array<float, NUM_CHANNELS> iirLP = {0.0f, 0.0f};
-
-        float process(int channel, float input);
-        void configure(float dampCoeff, float bright, float cutoffNorm);
-        void reset();
-    };
-
-    /** 单根弦的完整状态 */
-    struct StringVoice
-    {
-        DelayLine delayLine;
-        DampingFilter damping;
-        AllpassFilter stretchAP;
-        float frequency = 220.0f;
-        float delay = 100.0f;
-        std::array<float, NUM_CHANNELS> curvedBridge {};
-        std::array<float, NUM_CHANNELS> dispersionNoise {};
-        std::array<float, NUM_CHANNELS> dcBlockX = {0.0f, 0.0f};
-        std::array<float, NUM_CHANNELS> dcBlockY = {0.0f, 0.0f};
-        std::array<float, NUM_CHANNELS> outSample = {0.0f, 0.0f};
-
-        void init(int delaySize);
-        void reset();
-    };
-
-    std::array<StringVoice, MAX_STRINGS> strings;
-    int activeStrings = 1;
-
-    // ========================================================================
     // 形状预设数据结构（频率比分布）
     // ========================================================================
     struct ShapePreset
@@ -440,13 +349,8 @@ private:
     float transientEnvelope = 0.0f;  // 瞬态包络值（0.0~1.0）
     float transientDecayRate = 0.95f;// 包络衰减速率（每块）
     std::vector<float> detuneOffsets; // 每个模态的随机偏移量（-1.0~+1.0）
-    // Per-instance deterministic noise source.  A function-static Random is
-    // mutable shared state and races when multiple plug-in instances process
-    // on different host audio threads.
-    std::array<juce::Random, NUM_CHANNELS> inharmonicRng {{juce::Random(123),juce::Random(456)}};
     int scaleMode = 0;  // 0=Free, 1=Scale, 2=Scale All, 3=MIDI
     SubMode currentSubMode = SubMode::Modal;
-    bool pipeMode = false;  // 极性反转（仅 String 子模式）
 
     // MIDI 模式频率记忆
     float midiBaseFreq = 0.0f;   // 最后一个 MIDI 音符的频率
@@ -506,34 +410,9 @@ private:
     // 否则 dryWet=0 时 dry 信号也会被 exc filter 染色
     juce::AudioBuffer<float> dryBuffer;
 
-    // ========================================================================
-    // 0.6.1: 2D FDTD 圆形膜（Grid 子模式）
-    // 离散波动方程：u_next = g·(2u − u_prev + λ²·Σneighbors − 4λ²·u)
-    // Nominal frequency uses the historical square-grid approximation; actual
-    // masked-circle eigenfrequencies are measured against the discrete operator.
-    // High notes use 1..4 substeps; nonlinear Jacobian enters the CFL budget.
-    // ========================================================================
-    static constexpr int kGridN = 20;
-    static constexpr int kGridCells = kGridN * kGridN;
-    static constexpr int kGridZeroSlot = kGridCells;  // 恒 0 哨兵（Dirichlet 边界）
-    std::array<float, kGridCells + 1> gridU {};
-    std::array<float, kGridCells + 1> gridUp {};
-    // The two arrays own storage; only their current/previous roles alternate.
-    // An index avoids self-referential pointers when the engine is constructed
-    // or moved. Tests inspect the semantic field through these accessors.
-    bool gridCurrentIsU = true;
-    auto& gridDisplacement() noexcept { return gridCurrentIsU ? gridU : gridUp; }
-    auto& gridPrevious() noexcept { return gridCurrentIsU ? gridUp : gridU; }
-    std::array<uint8_t, kGridCells> gridMask {};
-    // Prepared once in ascending cell order. Inactive storage stays zero in
-    // both banks, so audio work visits the same 300 physical nodes directly.
-    std::array<int, kGridCells> gridActiveCells {};
-    int gridActiveCount = 0;
-    std::array<std::array<int, 4>, kGridCells> gridNeighbors {};
-    std::array<uint8_t, kGridCells> gridNeighborCount {};
-    float gridF1 = 233.0f;            // 当前发布基频（供抑制器）
-    float membraneHitY = 0.5f;
-    float gridTensionEnv = 0.0f;      // 平滑的网格能量（非线性张力调制源）
+    // Compatibility playback for projects saved with Strings or Grid.
+    StringResonator legacyStrings;
+    GridMembrane legacyGrid;
 
     ScaleQuantizer quantizer;
 
@@ -553,7 +432,6 @@ private:
     void processStrings(juce::AudioBuffer<float>& buffer, int numChannels, int numSamples);
     /** 0.6.1: Grid 子模式——2D FDTD 圆形膜 */
     void processGrid(juce::AudioBuffer<float>& buffer, int numChannels, int numSamples);
-    void initialiseGrid();
 
     /** R9.1 Issue 1: 谐波饱和提升为成员函数，让三个子模式共享同一实装。 */
     float applyHarmonicEnhance(float wet, float drive, float normalisation) const;
@@ -576,4 +454,5 @@ private:
     /** 获取第 i 个模态的预设振幅（来自 MaterialPreset，超出时渐减外推） */
     float getPresetAmplitude(const MaterialPreset& material, int i) const;
     friend struct ResonatorMaturityAccess;
+    friend struct ModalPoleCalibration;
 };
