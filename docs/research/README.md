@@ -30,6 +30,7 @@
 
 - 共用清单已贯通 MATLAB、SciPy、C++ 与真实 VST3 宿主的脉冲校准。 [复跑入口](../../tools/resonator_lab/dynamics/README.md)
 - 双模态通过离线数值门槛，匿名对照已生成，主观听测待签核。 [第一篇技术手稿](passive-coupled-modes-manuscript.md)
+- ModalSynth 已完成单模态极点与四模态激励、拾音标定。 [四模态标定](04-modal-calibration.md#四模态激励与拾音)
 - 储能相关耦合律已通过第一轮合成留出验证。 [唯象模型记录](results/energy-dependent-coupling.md)
 - Resochord 两项 Buzz 热路径优化已通过逐位回归与分项 ABBA。三个端点仍高于 0.50 倍。 [端点报告](results/resochord-endpoint-report.md)
 

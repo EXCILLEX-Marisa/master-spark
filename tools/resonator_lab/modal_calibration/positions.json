@@ -1,0 +1,21 @@
+{
+  "sample_rates": [44100, 48000, 96000, 192000],
+  "block_size": 128,
+  "alternate_block_size": 31,
+  "duration_s": 2,
+  "pre_roll_s": 1,
+  "base_hz": 220,
+  "modal_decay": 2.5,
+  "impulse": 0.05,
+  "event_s": 0.45,
+  "cases": [
+    {"id": "reference", "excitation": 0.25, "pickup": 0.25},
+    {"id": "strike_center", "excitation": 0.5, "pickup": 0.25},
+    {"id": "pickup_center", "excitation": 0.25, "pickup": 0.5},
+    {"id": "move_pickup", "excitation": 0.25, "pickup": 0.5, "pickup_after": 0.25},
+    {"id": "strike_center_move_pickup", "excitation": 0.5, "pickup": 0.5, "pickup_after": 0.25},
+    {"id": "move_excitation", "excitation": 0.25, "pickup": 0.25, "excitation_after": 0.5},
+    {"id": "held_out", "excitation": 0.37, "pickup": 0.61},
+    {"id": "held_out_swap", "excitation": 0.61, "pickup": 0.37}
+  ]
+}

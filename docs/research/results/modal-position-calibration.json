@@ -1,0 +1,1393 @@
+{
+  "passed": true,
+  "scope": "four-mode offline ModalSynth and signed-weight reference",
+  "tools": {
+    "python": "3.13.3",
+    "numpy": "2.5.3",
+    "scipy": "1.18.1",
+    "matlab": "25.2.0.2998904 (R2025b)"
+  },
+  "hashes": {
+    "manifest": "c32830ea6e4b6a579432f01017d431f69fcef8ed6f35e22a2ffaff2512e42a71",
+    "engine": "d514af84b5028a1fdc6448055367c9fc7b99e47fddac5748200b2bc12d6a822d",
+    "renders": "24f9dc96c8b1229c32a612b20a7a01cfcd70156d43cf2ddea7d9e71e65bf20f2",
+    "matlab_positions": "9487a70dceb12e331a10554e56eab90bd9fe854398be8f8e79f64751738d8ce4",
+    "wav": {
+      "44100/reference-legacy.wav": "679e6df5779c0d9123eee1b21586cd85ba83bf6f0b7ff656fca2c3e4d86a86b9",
+      "44100/reference-signed.wav": "841212ed533e083573b0b6e2ab890bbf252232b7543a70a74c7799e07de8fd44",
+      "44100/strike_center-legacy.wav": "cce8654d3936d95db637fc049d1490fe574ce8945101a3a7b34d965e2e20fed3",
+      "44100/strike_center-signed.wav": "0617fa0941ec344233477287f2b72d573552dca73a71929761142c60e3eb5cc2",
+      "44100/pickup_center-legacy.wav": "8eb110e2bac28aa58547a717e603cf826f8248ee211400f19eafc604e0df3815",
+      "44100/pickup_center-signed.wav": "0617fa0941ec344233477287f2b72d573552dca73a71929761142c60e3eb5cc2",
+      "44100/move_pickup-legacy.wav": "2c1ab8b726d35b8666f2b81e1d5fbc842dead77a93cc3f1b0b16ed44b937edd1",
+      "44100/move_pickup-signed.wav": "c87107cc3c5a34cd1ab5279c96d36dd8f2ddecdd3a1eb6cd6cffbb29f4ab4c8d",
+      "44100/strike_center_move_pickup-legacy.wav": "12b9626a5767b3cc300855e944f4792303959f67ab2d2cce41621e4ddcab1d4a",
+      "44100/strike_center_move_pickup-signed.wav": "c91483b515dcc4ab8248cf5851c18bbf40a46215342db8b297d904f2df40c872",
+      "44100/move_excitation-legacy.wav": "679e6df5779c0d9123eee1b21586cd85ba83bf6f0b7ff656fca2c3e4d86a86b9",
+      "44100/move_excitation-signed.wav": "841212ed533e083573b0b6e2ab890bbf252232b7543a70a74c7799e07de8fd44",
+      "44100/held_out-legacy.wav": "b7e6ffaa0007ce3117a83c30e31a36dcc9efe3675242ec955c8f940adac57e6a",
+      "44100/held_out-signed.wav": "91caadd781a132568886afee0a7207c81b504073f32aef92890c41c271ca18c2",
+      "44100/held_out_swap-legacy.wav": "a66861d9d51f6efeaf59ad467068ee94f31f5f3b2634674329d8705a202f6808",
+      "44100/held_out_swap-signed.wav": "91caadd781a132568886afee0a7207c81b504073f32aef92890c41c271ca18c2",
+      "44100/move_pickup-alt-legacy.wav": "2c1ab8b726d35b8666f2b81e1d5fbc842dead77a93cc3f1b0b16ed44b937edd1",
+      "44100/move_pickup-alt-signed.wav": "c87107cc3c5a34cd1ab5279c96d36dd8f2ddecdd3a1eb6cd6cffbb29f4ab4c8d",
+      "48000/reference-legacy.wav": "8db21af9729d30e52a1d402297668b80b18e81c563090d585a901a269982e0e4",
+      "48000/reference-signed.wav": "e4cef394bc19125211a18e53aba609f91b183fc9129c314abafea5a104ecada1",
+      "48000/strike_center-legacy.wav": "f0be16f8a0e33dda1b5d3525188bdaba2896b239cdd75eda8009584c39884314",
+      "48000/strike_center-signed.wav": "be9aa7bc27e44254a61f12b2ae92796cc50160d9da0a0bb71ff8182ca7a8da06",
+      "48000/pickup_center-legacy.wav": "3daf6614f37d4c4c1d1f33a38eb96fd1099dccb8f473e2d955506d1d8e2caa2e",
+      "48000/pickup_center-signed.wav": "be9aa7bc27e44254a61f12b2ae92796cc50160d9da0a0bb71ff8182ca7a8da06",
+      "48000/move_pickup-legacy.wav": "320438e0be2057e66ecde8f4e316fa3bb3e89d6ce09ff854a68071cdfb5043a6",
+      "48000/move_pickup-signed.wav": "aa56c7c5a71159ed6a44e0e1877a95b08ce1146e2e2bb4201bc978202be4db1f",
+      "48000/strike_center_move_pickup-legacy.wav": "88df3ed67c711548688d2be451e47fda7c076ffc79312c7358e2217d8786e0d9",
+      "48000/strike_center_move_pickup-signed.wav": "c58df0059a3e1fedab47c4d7c16454c0de10cacbeab24d09e96a7e0800337466",
+      "48000/move_excitation-legacy.wav": "8db21af9729d30e52a1d402297668b80b18e81c563090d585a901a269982e0e4",
+      "48000/move_excitation-signed.wav": "e4cef394bc19125211a18e53aba609f91b183fc9129c314abafea5a104ecada1",
+      "48000/held_out-legacy.wav": "44d8be5fcb0b51133c8190c70a62456153bf76c57fe4bb400a8a615caf6246c3",
+      "48000/held_out-signed.wav": "7191de87cedb1f7185f972bdd2219bd8061fd77691256836c66af422dce62d3a",
+      "48000/held_out_swap-legacy.wav": "3662af29707ce9098e7dd329f4c35c0252612b4518255be1953fbb168a9340a4",
+      "48000/held_out_swap-signed.wav": "7191de87cedb1f7185f972bdd2219bd8061fd77691256836c66af422dce62d3a",
+      "48000/move_pickup-alt-legacy.wav": "320438e0be2057e66ecde8f4e316fa3bb3e89d6ce09ff854a68071cdfb5043a6",
+      "48000/move_pickup-alt-signed.wav": "aa56c7c5a71159ed6a44e0e1877a95b08ce1146e2e2bb4201bc978202be4db1f",
+      "96000/reference-legacy.wav": "31ccac522cecd16dd483c29e5d099d7a4de3150fa7a82a12aa45fe7b422e46a3",
+      "96000/reference-signed.wav": "76f5ae0b4ba7be81e56cf3e7af15b0eea082fb518b955290c51f069281a0605b",
+      "96000/strike_center-legacy.wav": "8e7061ffd9a4653f021e5817800302ee6712edf2cfaa734a0e1f38dcce8cff8b",
+      "96000/strike_center-signed.wav": "b4ffa3f8c8e1a2de648a1aefaf3c0ebddeb1f7cf85ca315fa00b5de4f6564ccf",
+      "96000/pickup_center-legacy.wav": "8e78f9e19aa0d76824e032688f7a41dd4cec444e3f1283caabbfd9f8b2669d8b",
+      "96000/pickup_center-signed.wav": "b4ffa3f8c8e1a2de648a1aefaf3c0ebddeb1f7cf85ca315fa00b5de4f6564ccf",
+      "96000/move_pickup-legacy.wav": "7b23c06d32caeed8ee93208a377b93c97cc6407a2c66b972fb7aab14bf565ffd",
+      "96000/move_pickup-signed.wav": "4875d61555173f93b19dec4c1538ff775478c7efa58841a61c23101708206445",
+      "96000/strike_center_move_pickup-legacy.wav": "218a019afa70982ed7182a0d36eb3211f7f6418e9ae279b0129eb354b04eea68",
+      "96000/strike_center_move_pickup-signed.wav": "44eab046c6722677534a47b93c7d14ff1fba70cf6ff7b16f60ca4365816c42ec",
+      "96000/move_excitation-legacy.wav": "31ccac522cecd16dd483c29e5d099d7a4de3150fa7a82a12aa45fe7b422e46a3",
+      "96000/move_excitation-signed.wav": "76f5ae0b4ba7be81e56cf3e7af15b0eea082fb518b955290c51f069281a0605b",
+      "96000/held_out-legacy.wav": "d7e61681bdac049ba26ea3846e723b04f3107cc0d20990e15b8e82fdbb0c343d",
+      "96000/held_out-signed.wav": "3113b805669fc374245f98817b832d0e8b5d34c81e54376209887ef9518211ae",
+      "96000/held_out_swap-legacy.wav": "db01d9f1f97922b5078ee59c7eb723c6573dbdede03b36502fd655d1ef5bf2d5",
+      "96000/held_out_swap-signed.wav": "3113b805669fc374245f98817b832d0e8b5d34c81e54376209887ef9518211ae",
+      "96000/move_pickup-alt-legacy.wav": "7b23c06d32caeed8ee93208a377b93c97cc6407a2c66b972fb7aab14bf565ffd",
+      "96000/move_pickup-alt-signed.wav": "4875d61555173f93b19dec4c1538ff775478c7efa58841a61c23101708206445",
+      "192000/reference-legacy.wav": "da67c10a95a5e3356be5f64770c2e259ead86472b2ab33dd02ee86e2b40001f7",
+      "192000/reference-signed.wav": "05a842fe7ee3241068a5ef1ef6638e6245088bad93a2f54b4c154bc2859c2847",
+      "192000/strike_center-legacy.wav": "d21fd6e18ef5ef159f13e0830ddff65823297374024417be74bae4831f35cbaf",
+      "192000/strike_center-signed.wav": "6f37f57f01d89cc03d35b1feb2c98ccbd5e3e1aeec9078bef23f7885ec103d8c",
+      "192000/pickup_center-legacy.wav": "3c9d077b548636288b03d633a2af34a3c0c2cd751e78d4c0148db17370c37a22",
+      "192000/pickup_center-signed.wav": "6f37f57f01d89cc03d35b1feb2c98ccbd5e3e1aeec9078bef23f7885ec103d8c",
+      "192000/move_pickup-legacy.wav": "31eab01c14083acdf05bb37afa18afae6063f16a84a6cd7e9c0cd2fa6fdd60f4",
+      "192000/move_pickup-signed.wav": "cb39ac653e80a1c2b59a75f112151cafdc58027242ebbf27d4804840f617ba74",
+      "192000/strike_center_move_pickup-legacy.wav": "506a75dac1f22c2411a74fab01f88cf4ced32663a8759f52dd4972a8236f00ad",
+      "192000/strike_center_move_pickup-signed.wav": "b3c3fc574e2e065dfe7f2cc9907bbf275c69b989c72d8a400f4f88e345ba0135",
+      "192000/move_excitation-legacy.wav": "da67c10a95a5e3356be5f64770c2e259ead86472b2ab33dd02ee86e2b40001f7",
+      "192000/move_excitation-signed.wav": "05a842fe7ee3241068a5ef1ef6638e6245088bad93a2f54b4c154bc2859c2847",
+      "192000/held_out-legacy.wav": "c6ccf75bacb5855dd748966c0707ac37206929bea02dd8fdd3cc25ca41e63e1b",
+      "192000/held_out-signed.wav": "def5a1a2d5d666ac84a320d465834336b0da74308a40124195b11d454ae22c2a",
+      "192000/held_out_swap-legacy.wav": "665107863fb8ccdf7486bf1140a7a395714e938c889fc4ef1acfdbe215856233",
+      "192000/held_out_swap-signed.wav": "def5a1a2d5d666ac84a320d465834336b0da74308a40124195b11d454ae22c2a",
+      "192000/move_pickup-alt-legacy.wav": "31eab01c14083acdf05bb37afa18afae6063f16a84a6cd7e9c0cd2fa6fdd60f4",
+      "192000/move_pickup-alt-signed.wav": "cb39ac653e80a1c2b59a75f112151cafdc58027242ebbf27d4804840f617ba74"
+    }
+  },
+  "listening_common_gain": 1826.70024333151,
+  "results": [
+    {
+      "sample_rate": 44100,
+      "poles": [
+        {
+          "nominal_hz": 220.0,
+          "pole_hz": 219.99977654269773,
+          "pole_t60_s": 2.274146231453404
+        },
+        {
+          "nominal_hz": 440.0,
+          "pole_hz": 440.00082278570756,
+          "pole_t60_s": 1.3520208550222585
+        },
+        {
+          "nominal_hz": 660.0,
+          "pole_hz": 660.0003916089483,
+          "pole_t60_s": 0.9984969616929721
+        },
+        {
+          "nominal_hz": 880.0,
+          "pole_hz": 879.999772683009,
+          "pole_t60_s": 0.8055943771028606
+        }
+      ],
+      "measurements": {
+        "legacy": {
+          "strike_center_mode_2_relative": 3.859040664323793e-07,
+          "pickup_center_mode_2_relative": 1.367133076499343e-07,
+          "before_pickup_move_mode_2_relative": 1.367133076499343e-07,
+          "after_pickup_move_mode_2_relative": 0.999630908962792,
+          "after_pickup_move_mode_2_relative_when_struck_at_node": 2.436727304616712e-07,
+          "move_excitation_without_input_relative_rms": 0.0,
+          "exchange_strike_and_pickup_relative_rms": 0.0012228629116406511
+        },
+        "signed": {
+          "strike_center_mode_2_relative": 6.008685551522383e-07,
+          "pickup_center_mode_2_relative": 6.008685551522383e-07,
+          "before_pickup_move_mode_2_relative": 6.008685551522383e-07,
+          "after_pickup_move_mode_2_relative": 0.9996406105275749,
+          "after_pickup_move_mode_2_relative_when_struck_at_node": 4.689467220187584e-08,
+          "move_excitation_without_input_relative_rms": 0.0,
+          "exchange_strike_and_pickup_relative_rms": 0.0
+        }
+      },
+      "checks": {
+        "legacy": {
+          "node_at_least_60_db_down": true,
+          "pickup_recovers_existing_tail": true,
+          "moving_pickup_cannot_restore_unexcited_mode": true,
+          "moving_excitation_does_not_change_existing_tail": true,
+          "block_invariant_at_shared_event_sample": true,
+          "scipy_wave_match": true,
+          "matlab_wave_match": true,
+          "held_out_position_mapping_detectable": true
+        },
+        "signed": {
+          "node_at_least_60_db_down": true,
+          "pickup_recovers_existing_tail": true,
+          "moving_pickup_cannot_restore_unexcited_mode": true,
+          "moving_excitation_does_not_change_existing_tail": true,
+          "block_invariant_at_shared_event_sample": true,
+          "scipy_wave_match": true,
+          "matlab_wave_match": true,
+          "held_out_reciprocity": true
+        }
+      },
+      "renders": {
+        "reference-legacy": {
+          "scipy_relative_rms": 4.751116207591209e-05,
+          "matlab_relative_rms": 4.75111620759591e-05,
+          "early_modal_weights": [
+            0.2508326607156439,
+            0.9999695468570848,
+            0.24765712125436382,
+            1.4298247390589927e-07
+          ],
+          "late_modal_weights": [
+            0.25079894350023113,
+            0.9999452173830733,
+            0.24765191960903574,
+            1.984872411489324e-06
+          ]
+        },
+        "reference-signed": {
+          "scipy_relative_rms": 5.795074162348326e-05,
+          "matlab_relative_rms": 5.79507416235201e-05,
+          "early_modal_weights": [
+            0.5000377339414249,
+            0.999969862695648,
+            0.5000068107620412,
+            5.671052365080378e-07
+          ],
+          "late_modal_weights": [
+            0.4999488155606699,
+            0.9999441989214523,
+            0.500003286654953,
+            -5.3374346906299284e-06
+          ]
+        },
+        "strike_center-legacy": {
+          "scipy_relative_rms": 0.00013608243302538908,
+          "matlab_relative_rms": 0.000136082433025388,
+          "early_modal_weights": [
+            0.5016744804360675,
+            3.858923144406927e-07,
+            0.49532762145738757,
+            3.8593488645002596e-07
+          ],
+          "late_modal_weights": [
+            0.501585060066144,
+            -2.2966438648351818e-07,
+            0.49532623788469743,
+            -4.3503119135040354e-06
+          ]
+        },
+        "strike_center-signed": {
+          "scipy_relative_rms": 8.645240627512978e-05,
+          "matlab_relative_rms": 8.64524062751712e-05,
+          "early_modal_weights": [
+            0.7071603090594667,
+            6.008504465937162e-07,
+            -0.7071172833558258,
+            -3.596472260483384e-07
+          ],
+          "late_modal_weights": [
+            0.7070343293182827,
+            -4.3357660169034916e-07,
+            -0.7071187323038025,
+            -5.150023313926595e-06
+          ]
+        },
+        "pickup_center-legacy": {
+          "scipy_relative_rms": 4.74651828866455e-05,
+          "matlab_relative_rms": 4.74651828867774e-05,
+          "early_modal_weights": [
+            0.5000290484586101,
+            1.3670914430003803e-07,
+            0.4999940984283365,
+            -7.299186655755453e-08
+          ],
+          "late_modal_weights": [
+            0.49996141486594997,
+            1.578364048599444e-06,
+            0.499987921553064,
+            5.9720259793298804e-06
+          ]
+        },
+        "pickup_center-signed": {
+          "scipy_relative_rms": 8.645240627512978e-05,
+          "matlab_relative_rms": 8.64524062751712e-05,
+          "early_modal_weights": [
+            0.7071603090594667,
+            6.008504465937162e-07,
+            -0.7071172833558258,
+            -3.596472260483384e-07
+          ],
+          "late_modal_weights": [
+            0.7070343293182827,
+            -4.3357660169034916e-07,
+            -0.7071187323038025,
+            -5.150023313926595e-06
+          ]
+        },
+        "move_pickup-legacy": {
+          "scipy_relative_rms": 4.630678263954489e-05,
+          "matlab_relative_rms": 4.6306782639681e-05,
+          "early_modal_weights": [
+            0.5000290484586101,
+            1.3670914430003803e-07,
+            0.4999940984283365,
+            -7.299186655755453e-08
+          ],
+          "late_modal_weights": [
+            0.2508483404969106,
+            0.9995761465656382,
+            0.2477360152233679,
+            1.3659377386910546e-06
+          ]
+        },
+        "move_pickup-signed": {
+          "scipy_relative_rms": 8.46719488797157e-05,
+          "matlab_relative_rms": 8.46719488797584e-05,
+          "early_modal_weights": [
+            0.7071603090594667,
+            6.008504465937162e-07,
+            -0.7071172833558258,
+            -3.596472260483384e-07
+          ],
+          "late_modal_weights": [
+            0.5000260661389059,
+            0.9995848295033474,
+            0.49952077182147636,
+            -8.955950176260541e-06
+          ]
+        },
+        "strike_center_move_pickup-legacy": {
+          "scipy_relative_rms": 8.387986743421944e-05,
+          "matlab_relative_rms": 8.38798674342182e-05,
+          "early_modal_weights": [
+            1.0000758211502618,
+            7.699515145387034e-07,
+            1.0000142023276413,
+            7.786847900240302e-07
+          ],
+          "late_modal_weights": [
+            0.5016839917088658,
+            2.4365938143182283e-07,
+            0.4954976266682846,
+            2.14483967085622e-06
+          ]
+        },
+        "strike_center_move_pickup-signed": {
+          "scipy_relative_rms": 8.482046347062915e-05,
+          "matlab_relative_rms": 8.48204634706277e-05,
+          "early_modal_weights": [
+            1.0000758211502618,
+            7.699515145387034e-07,
+            1.0000142023276413,
+            7.786847900240302e-07
+          ],
+          "late_modal_weights": [
+            0.7071436763801823,
+            -4.689205542858883e-08,
+            -0.706436858361748,
+            1.2470509503568171e-06
+          ]
+        },
+        "move_excitation-legacy": {
+          "scipy_relative_rms": 4.751116207591209e-05,
+          "matlab_relative_rms": 4.75111620759591e-05,
+          "early_modal_weights": [
+            0.2508326607156439,
+            0.9999695468570848,
+            0.24765712125436382,
+            1.4298247390589927e-07
+          ],
+          "late_modal_weights": [
+            0.25079894350023113,
+            0.9999452173830733,
+            0.24765191960903574,
+            1.984872411489324e-06
+          ]
+        },
+        "move_excitation-signed": {
+          "scipy_relative_rms": 5.795074162348326e-05,
+          "matlab_relative_rms": 5.79507416235201e-05,
+          "early_modal_weights": [
+            0.5000377339414249,
+            0.999969862695648,
+            0.5000068107620412,
+            5.671052365080378e-07
+          ],
+          "late_modal_weights": [
+            0.4999488155606699,
+            0.9999441989214523,
+            0.500003286654953,
+            -5.3374346906299284e-06
+          ]
+        },
+        "held_out-legacy": {
+          "scipy_relative_rms": 6.591545122614345e-05,
+          "matlab_relative_rms": 6.59154512261414e-05,
+          "early_modal_weights": [
+            0.7459838027565349,
+            0.21520713573995942,
+            0.029944746506857613,
+            0.9601191168715684
+          ],
+          "late_modal_weights": [
+            0.7460426308946547,
+            0.21519855887100145,
+            0.029946261470217377,
+            0.9601151522224298
+          ]
+        },
+        "held_out-signed": {
+          "scipy_relative_rms": 7.353006971414991e-05,
+          "matlab_relative_rms": 7.35300697141508e-05,
+          "early_modal_weights": [
+            0.8635632837295332,
+            -0.46464727442103404,
+            0.17243389519376803,
+            -0.9803517058024784
+          ],
+          "late_modal_weights": [
+            0.8634092467499334,
+            -0.464636745552241,
+            0.17243300457139651,
+            -0.9803648332609078
+          ]
+        },
+        "held_out_swap-legacy": {
+          "scipy_relative_rms": 6.663644268642108e-05,
+          "matlab_relative_rms": 6.66364426864215e-05,
+          "early_modal_weights": [
+            0.746214249161209,
+            0.21527501196762994,
+            0.03014100232413383,
+            0.9615148511616326
+          ],
+          "late_modal_weights": [
+            0.7461279830902523,
+            0.21527338252699585,
+            0.03014412019424686,
+            0.96153319359389
+          ]
+        },
+        "held_out_swap-signed": {
+          "scipy_relative_rms": 7.353006971414988e-05,
+          "matlab_relative_rms": 7.35300697141505e-05,
+          "early_modal_weights": [
+            0.8635632837295332,
+            -0.46464727442103404,
+            0.17243389519376803,
+            -0.9803517058024784
+          ],
+          "late_modal_weights": [
+            0.8634092467499334,
+            -0.464636745552241,
+            0.17243300457139651,
+            -0.9803648332609078
+          ]
+        }
+      }
+    },
+    {
+      "sample_rate": 48000,
+      "poles": [
+        {
+          "nominal_hz": 220.0,
+          "pole_hz": 219.9927232849837,
+          "pole_t60_s": 2.270129208538789
+        },
+        {
+          "nominal_hz": 440.0,
+          "pole_hz": 439.9973865240388,
+          "pole_t60_s": 1.3498339790234697
+        },
+        {
+          "nominal_hz": 660.0,
+          "pole_hz": 660.0008432801073,
+          "pole_t60_s": 0.9967328224110106
+        },
+        {
+          "nominal_hz": 880.0,
+          "pole_hz": 880.000337225983,
+          "pole_t60_s": 0.8041317182445674
+        }
+      ],
+      "measurements": {
+        "legacy": {
+          "strike_center_mode_2_relative": 1.9983829849497518e-07,
+          "pickup_center_mode_2_relative": 8.380440670257427e-08,
+          "before_pickup_move_mode_2_relative": 8.380440670257427e-08,
+          "after_pickup_move_mode_2_relative": 0.9996294577270225,
+          "after_pickup_move_mode_2_relative_when_struck_at_node": 1.191501838084687e-06,
+          "move_excitation_without_input_relative_rms": 0.0,
+          "exchange_strike_and_pickup_relative_rms": 0.0012311295167497093
+        },
+        "signed": {
+          "strike_center_mode_2_relative": 1.577662787194169e-07,
+          "pickup_center_mode_2_relative": 1.577662787194169e-07,
+          "before_pickup_move_mode_2_relative": 1.577662787194169e-07,
+          "after_pickup_move_mode_2_relative": 0.9996392249620035,
+          "after_pickup_move_mode_2_relative_when_struck_at_node": 1.5732080941302243e-06,
+          "move_excitation_without_input_relative_rms": 0.0,
+          "exchange_strike_and_pickup_relative_rms": 0.0
+        }
+      },
+      "checks": {
+        "legacy": {
+          "node_at_least_60_db_down": true,
+          "pickup_recovers_existing_tail": true,
+          "moving_pickup_cannot_restore_unexcited_mode": true,
+          "moving_excitation_does_not_change_existing_tail": true,
+          "block_invariant_at_shared_event_sample": true,
+          "scipy_wave_match": true,
+          "matlab_wave_match": true,
+          "held_out_position_mapping_detectable": true
+        },
+        "signed": {
+          "node_at_least_60_db_down": true,
+          "pickup_recovers_existing_tail": true,
+          "moving_pickup_cannot_restore_unexcited_mode": true,
+          "moving_excitation_does_not_change_existing_tail": true,
+          "block_invariant_at_shared_event_sample": true,
+          "scipy_wave_match": true,
+          "matlab_wave_match": true,
+          "held_out_reciprocity": true
+        }
+      },
+      "renders": {
+        "reference-legacy": {
+          "scipy_relative_rms": 3.54152930036746e-05,
+          "matlab_relative_rms": 3.541529300372e-05,
+          "early_modal_weights": [
+            0.25080974035481257,
+            0.9999899980648572,
+            0.24766204088891627,
+            -3.096679021915011e-07
+          ],
+          "late_modal_weights": [
+            0.25080518503162136,
+            0.9999642445702851,
+            0.24767410110393967,
+            1.8517274154004353e-06
+          ]
+        },
+        "reference-signed": {
+          "scipy_relative_rms": 3.8326681595280384e-05,
+          "matlab_relative_rms": 3.83266815953206e-05,
+          "early_modal_weights": [
+            0.5000165002185419,
+            0.999989837604359,
+            0.4999935111601697,
+            5.383152586579691e-08
+          ],
+          "late_modal_weights": [
+            0.5001160096120333,
+            0.9999645133566142,
+            0.4999919097196199,
+            3.331901779877598e-06
+          ]
+        },
+        "strike_center-legacy": {
+          "scipy_relative_rms": 0.00011926056783008477,
+          "matlab_relative_rms": 0.000119260567830086,
+          "early_modal_weights": [
+            0.5016592481860355,
+            -1.998362997252746e-07,
+            0.4953165813772407,
+            3.112938981771503e-07
+          ],
+          "late_modal_weights": [
+            0.5017587337965635,
+            7.407369133535351e-07,
+            0.4953148564704377,
+            3.5727567216542838e-06
+          ]
+        },
+        "strike_center-signed": {
+          "scipy_relative_rms": 5.9658753333874255e-05,
+          "matlab_relative_rms": 5.96587533339149e-05,
+          "early_modal_weights": [
+            0.7071306761298329,
+            -1.5776467543607376e-07,
+            -0.7070967654806845,
+            -3.933512180654479e-07
+          ],
+          "late_modal_weights": [
+            0.7072709152881378,
+            1.2059268681058203e-06,
+            -0.7070929766490374,
+            3.834030232744535e-06
+          ]
+        },
+        "pickup_center-legacy": {
+          "scipy_relative_rms": 5.863174703871968e-05,
+          "matlab_relative_rms": 5.86317470386742e-05,
+          "early_modal_weights": [
+            0.4999779892723902,
+            -8.380356849633376e-08,
+            0.499999470690747,
+            -1.0056958620856278e-07
+          ],
+          "late_modal_weights": [
+            0.49996821086023785,
+            9.281966438548268e-07,
+            0.5000235377130787,
+            4.119003827101091e-06
+          ]
+        },
+        "pickup_center-signed": {
+          "scipy_relative_rms": 5.9658753333874255e-05,
+          "matlab_relative_rms": 5.96587533339149e-05,
+          "early_modal_weights": [
+            0.7071306761298329,
+            -1.5776467543607376e-07,
+            -0.7070967654806845,
+            -3.933512180654479e-07
+          ],
+          "late_modal_weights": [
+            0.7072709152881378,
+            1.2059268681058203e-06,
+            -0.7070929766490374,
+            3.834030232744535e-06
+          ]
+        },
+        "move_pickup-legacy": {
+          "scipy_relative_rms": 5.6713768668338836e-05,
+          "matlab_relative_rms": 5.67137686682939e-05,
+          "early_modal_weights": [
+            0.4999779892723902,
+            -8.380356849633376e-08,
+            0.499999470690747,
+            -1.0056958620856278e-07
+          ],
+          "late_modal_weights": [
+            0.2508529467421557,
+            0.9995937155462058,
+            0.24775734687771922,
+            1.4409802128987937e-06
+          ]
+        },
+        "move_pickup-signed": {
+          "scipy_relative_rms": 5.572341882596229e-05,
+          "matlab_relative_rms": 5.57234188260066e-05,
+          "early_modal_weights": [
+            0.7071306761298329,
+            -1.5776467543607376e-07,
+            -0.7070967654806845,
+            -3.933512180654479e-07
+          ],
+          "late_modal_weights": [
+            0.5001954907800281,
+            0.9996037511213128,
+            0.49950907188842225,
+            8.233679870497959e-08
+          ]
+        },
+        "strike_center_move_pickup-legacy": {
+          "scipy_relative_rms": 5.3151475790977404e-05,
+          "matlab_relative_rms": 5.31514757909767e-05,
+          "early_modal_weights": [
+            1.000033810166304,
+            -4.010050915472939e-07,
+            0.9999860105499013,
+            6.275326705969845e-07
+          ],
+          "late_modal_weights": [
+            0.501854407233826,
+            1.1914592354244603e-06,
+            0.4954834684312112,
+            8.646135616191649e-06
+          ]
+        },
+        "strike_center_move_pickup-signed": {
+          "scipy_relative_rms": 5.575426860750385e-05,
+          "matlab_relative_rms": 5.57542686075093e-05,
+          "early_modal_weights": [
+            1.000033810166304,
+            -4.010050915472939e-07,
+            0.9999860105499013,
+            6.275326705969845e-07
+          ],
+          "late_modal_weights": [
+            0.7073834027397925,
+            1.5731522662556162e-06,
+            -0.706410338143786,
+            9.195297479558792e-06
+          ]
+        },
+        "move_excitation-legacy": {
+          "scipy_relative_rms": 3.54152930036746e-05,
+          "matlab_relative_rms": 3.541529300372e-05,
+          "early_modal_weights": [
+            0.25080974035481257,
+            0.9999899980648572,
+            0.24766204088891627,
+            -3.096679021915011e-07
+          ],
+          "late_modal_weights": [
+            0.25080518503162136,
+            0.9999642445702851,
+            0.24767410110393967,
+            1.8517274154004353e-06
+          ]
+        },
+        "move_excitation-signed": {
+          "scipy_relative_rms": 3.8326681595280384e-05,
+          "matlab_relative_rms": 3.83266815953206e-05,
+          "early_modal_weights": [
+            0.5000165002185419,
+            0.999989837604359,
+            0.4999935111601697,
+            5.383152586579691e-08
+          ],
+          "late_modal_weights": [
+            0.5001160096120333,
+            0.9999645133566142,
+            0.4999919097196199,
+            3.331901779877598e-06
+          ]
+        },
+        "held_out-legacy": {
+          "scipy_relative_rms": 5.9770512865400815e-05,
+          "matlab_relative_rms": 5.97705128654004e-05,
+          "early_modal_weights": [
+            0.746052534333034,
+            0.2151990939773157,
+            0.029944216746823234,
+            0.960134008840613
+          ],
+          "late_modal_weights": [
+            0.7460608154951426,
+            0.21520140844438648,
+            0.029941841594599117,
+            0.9601261483215582
+          ]
+        },
+        "held_out-signed": {
+          "scipy_relative_rms": 4.8748913157243324e-05,
+          "matlab_relative_rms": 4.87489131572422e-05,
+          "early_modal_weights": [
+            0.8635271398718524,
+            -0.464657760980834,
+            0.1724289774400289,
+            -0.9803270305049332
+          ],
+          "late_modal_weights": [
+            0.8636981879800841,
+            -0.46464396493359655,
+            0.17242906155138052,
+            -0.9803562044773427
+          ]
+        },
+        "held_out_swap-legacy": {
+          "scipy_relative_rms": 8.692071426768605e-05,
+          "matlab_relative_rms": 8.69207142676874e-05,
+          "early_modal_weights": [
+            0.7462051322741617,
+            0.2152759410013406,
+            0.03014085937630352,
+            0.9615247616122947
+          ],
+          "late_modal_weights": [
+            0.7462830740149403,
+            0.2152807251929969,
+            0.030151656362806842,
+            0.9615138546904562
+          ]
+        },
+        "held_out_swap-signed": {
+          "scipy_relative_rms": 4.874891315724347e-05,
+          "matlab_relative_rms": 4.87489131572431e-05,
+          "early_modal_weights": [
+            0.8635271398718524,
+            -0.464657760980834,
+            0.1724289774400289,
+            -0.9803270305049332
+          ],
+          "late_modal_weights": [
+            0.8636981879800841,
+            -0.46464396493359655,
+            0.17242906155138052,
+            -0.9803562044773427
+          ]
+        }
+      }
+    },
+    {
+      "sample_rate": 96000,
+      "poles": [
+        {
+          "nominal_hz": 220.0,
+          "pole_hz": 219.9598349396299,
+          "pole_t60_s": 2.2501008919875027
+        },
+        {
+          "nominal_hz": 440.0,
+          "pole_hz": 439.9836334610177,
+          "pole_t60_s": 1.3375654204722065
+        },
+        {
+          "nominal_hz": 660.0,
+          "pole_hz": 660.0025785240741,
+          "pole_t60_s": 0.9866201006906672
+        },
+        {
+          "nominal_hz": 880.0,
+          "pole_hz": 879.9960084614555,
+          "pole_t60_s": 0.7951966410162032
+        }
+      ],
+      "measurements": {
+        "legacy": {
+          "strike_center_mode_2_relative": 1.683499592808875e-06,
+          "pickup_center_mode_2_relative": 9.92315660753115e-07,
+          "before_pickup_move_mode_2_relative": 9.92315660753115e-07,
+          "after_pickup_move_mode_2_relative": 0.9996087906551964,
+          "after_pickup_move_mode_2_relative_when_struck_at_node": 6.29016279429548e-06,
+          "move_excitation_without_input_relative_rms": 0.0,
+          "exchange_strike_and_pickup_relative_rms": 0.001228610098900903
+        },
+        "signed": {
+          "strike_center_mode_2_relative": 2.475784589405952e-07,
+          "pickup_center_mode_2_relative": 2.475784589405952e-07,
+          "before_pickup_move_mode_2_relative": 2.475784589405952e-07,
+          "after_pickup_move_mode_2_relative": 0.9996186791645362,
+          "after_pickup_move_mode_2_relative_when_struck_at_node": 9.255360295029783e-06,
+          "move_excitation_without_input_relative_rms": 0.0,
+          "exchange_strike_and_pickup_relative_rms": 0.0
+        }
+      },
+      "checks": {
+        "legacy": {
+          "node_at_least_60_db_down": true,
+          "pickup_recovers_existing_tail": true,
+          "moving_pickup_cannot_restore_unexcited_mode": true,
+          "moving_excitation_does_not_change_existing_tail": true,
+          "block_invariant_at_shared_event_sample": true,
+          "scipy_wave_match": true,
+          "matlab_wave_match": true,
+          "held_out_position_mapping_detectable": true
+        },
+        "signed": {
+          "node_at_least_60_db_down": true,
+          "pickup_recovers_existing_tail": true,
+          "moving_pickup_cannot_restore_unexcited_mode": true,
+          "moving_excitation_does_not_change_existing_tail": true,
+          "block_invariant_at_shared_event_sample": true,
+          "scipy_wave_match": true,
+          "matlab_wave_match": true,
+          "held_out_reciprocity": true
+        }
+      },
+      "renders": {
+        "reference-legacy": {
+          "scipy_relative_rms": 0.00016246337802941735,
+          "matlab_relative_rms": 0.000162463378029458,
+          "early_modal_weights": [
+            0.25092921183417766,
+            1.000130497506341,
+            0.2476961084116647,
+            -6.381149171103207e-07
+          ],
+          "late_modal_weights": [
+            0.250991778657229,
+            1.000201550256594,
+            0.247726765613691,
+            3.2876421131404794e-06
+          ]
+        },
+        "reference-signed": {
+          "scipy_relative_rms": 0.00014387747757692646,
+          "matlab_relative_rms": 0.000143877477576965,
+          "early_modal_weights": [
+            0.5000677580062843,
+            1.0001316898927024,
+            0.5000152111584142,
+            -9.221550397107986e-07
+          ],
+          "late_modal_weights": [
+            0.5000069590170503,
+            1.000193258829308,
+            0.5000225500139998,
+            -2.547569267785888e-05
+          ]
+        },
+        "strike_center-legacy": {
+          "scipy_relative_rms": 0.00029389258236940576,
+          "matlab_relative_rms": 0.000293892582369407,
+          "early_modal_weights": [
+            0.5017817742257351,
+            1.6837192853076625e-06,
+            0.4953733382877673,
+            -5.661933495442617e-07
+          ],
+          "late_modal_weights": [
+            0.5017206330611506,
+            -6.673874014245213e-06,
+            0.4953830074783029,
+            -2.7798601514306135e-05
+          ]
+        },
+        "strike_center-signed": {
+          "scipy_relative_rms": 0.00017779245559642148,
+          "matlab_relative_rms": 0.000177792455596469,
+          "early_modal_weights": [
+            0.7072027124788451,
+            2.4761106252128855e-07,
+            -0.7071280693010242,
+            9.82943539572336e-07
+          ],
+          "late_modal_weights": [
+            0.7071163857473176,
+            -9.3571192854131e-06,
+            -0.7071608361939811,
+            -3.713295550807704e-05
+          ]
+        },
+        "pickup_center-legacy": {
+          "scipy_relative_rms": 0.00019204181447200967,
+          "matlab_relative_rms": 0.000192041814472168,
+          "early_modal_weights": [
+            0.5001439746399142,
+            9.924451554723465e-07,
+            0.5000311390511312,
+            -5.835798816376578e-07
+          ],
+          "late_modal_weights": [
+            0.5002684158286699,
+            3.278611640706035e-06,
+            0.5000980326213108,
+            2.0752772968166567e-06
+          ]
+        },
+        "pickup_center-signed": {
+          "scipy_relative_rms": 0.00017779245559642148,
+          "matlab_relative_rms": 0.000177792455596469,
+          "early_modal_weights": [
+            0.7072027124788451,
+            2.4761106252128855e-07,
+            -0.7071280693010242,
+            9.82943539572336e-07
+          ],
+          "late_modal_weights": [
+            0.7071163857473176,
+            -9.3571192854131e-06,
+            -0.7071608361939811,
+            -3.713295550807704e-05
+          ]
+        },
+        "move_pickup-legacy": {
+          "scipy_relative_rms": 0.000182010463022399,
+          "matlab_relative_rms": 0.000182010463022556,
+          "early_modal_weights": [
+            0.5001439746399142,
+            9.924451554723465e-07,
+            0.5000311390511312,
+            -5.835798816376578e-07
+          ],
+          "late_modal_weights": [
+            0.25102226242273307,
+            0.9998102620634465,
+            0.24779713954954327,
+            3.3211077288737153e-06
+          ]
+        },
+        "move_pickup-signed": {
+          "scipy_relative_rms": 0.00017657484008060592,
+          "matlab_relative_rms": 0.000176574840080655,
+          "early_modal_weights": [
+            0.7072027124788451,
+            2.4761106252128855e-07,
+            -0.7071280693010242,
+            9.82943539572336e-07
+          ],
+          "late_modal_weights": [
+            0.500119037050035,
+            0.9998118643002261,
+            0.49953174843255127,
+            -2.8404806362456693e-05
+          ]
+        },
+        "strike_center_move_pickup-legacy": {
+          "scipy_relative_rms": 0.0001743233462251404,
+          "matlab_relative_rms": 0.000174323346225141,
+          "early_modal_weights": [
+            1.0001354576073327,
+            3.374671939120586e-06,
+            1.0000284072062824,
+            -1.14437551126304e-06
+          ],
+          "late_modal_weights": [
+            0.5017816032055816,
+            -6.291430578220688e-06,
+            0.495522097127866,
+            -2.6224295912885045e-05
+          ]
+        },
+        "strike_center_move_pickup-signed": {
+          "scipy_relative_rms": 0.00017546400722957703,
+          "matlab_relative_rms": 0.000175464007229578,
+          "early_modal_weights": [
+            1.0001354576073327,
+            3.374671939120586e-06,
+            1.0000284072062824,
+            -1.14437551126304e-06
+          ],
+          "late_modal_weights": [
+            0.7072748209843382,
+            -9.257148975125225e-06,
+            -0.7064668580537056,
+            -3.3799949221353936e-05
+          ]
+        },
+        "move_excitation-legacy": {
+          "scipy_relative_rms": 0.00016246337802941735,
+          "matlab_relative_rms": 0.000162463378029458,
+          "early_modal_weights": [
+            0.25092921183417766,
+            1.000130497506341,
+            0.2476961084116647,
+            -6.381149171103207e-07
+          ],
+          "late_modal_weights": [
+            0.250991778657229,
+            1.000201550256594,
+            0.247726765613691,
+            3.2876421131404794e-06
+          ]
+        },
+        "move_excitation-signed": {
+          "scipy_relative_rms": 0.00014387747757692646,
+          "matlab_relative_rms": 0.000143877477576965,
+          "early_modal_weights": [
+            0.5000677580062843,
+            1.0001316898927024,
+            0.5000152111584142,
+            -9.221550397107986e-07
+          ],
+          "late_modal_weights": [
+            0.5000069590170503,
+            1.000193258829308,
+            0.5000225500139998,
+            -2.547569267785888e-05
+          ]
+        },
+        "held_out-legacy": {
+          "scipy_relative_rms": 0.00016817650109541974,
+          "matlab_relative_rms": 0.000168176501095421,
+          "early_modal_weights": [
+            0.7461421765089972,
+            0.21525215277729418,
+            0.029951119982676723,
+            0.9601956583153469
+          ],
+          "late_modal_weights": [
+            0.7457068869427437,
+            0.21531079930908661,
+            0.029950583604427643,
+            0.960022421800562
+          ]
+        },
+        "held_out-signed": {
+          "scipy_relative_rms": 0.0001662799533127945,
+          "matlab_relative_rms": 0.000166279953312794,
+          "early_modal_weights": [
+            0.8636147544089254,
+            -0.4647207452457449,
+            0.1724357119267573,
+            -0.9802928390330244
+          ],
+          "late_modal_weights": [
+            0.8635093824750627,
+            -0.4647664662214886,
+            0.17243086635422933,
+            -0.9803220327000411
+          ]
+        },
+        "held_out_swap-legacy": {
+          "scipy_relative_rms": 0.00019678118289642084,
+          "matlab_relative_rms": 0.00019678118289642,
+          "early_modal_weights": [
+            0.746324622165178,
+            0.2152549985917469,
+            0.030142670366145496,
+            0.9616147377527161
+          ],
+          "late_modal_weights": [
+            0.7463127288850464,
+            0.21525559810873035,
+            0.030108083608705836,
+            0.9615252431058366
+          ]
+        },
+        "held_out_swap-signed": {
+          "scipy_relative_rms": 0.00016627995331279386,
+          "matlab_relative_rms": 0.000166279953312794,
+          "early_modal_weights": [
+            0.8636147544089254,
+            -0.4647207452457449,
+            0.1724357119267573,
+            -0.9802928390330244
+          ],
+          "late_modal_weights": [
+            0.8635093824750627,
+            -0.4647664662214886,
+            0.17243086635422933,
+            -0.9803220327000411
+          ]
+        }
+      }
+    },
+    {
+      "sample_rate": 192000,
+      "poles": [
+        {
+          "nominal_hz": 220.0,
+          "pole_hz": 220.05152729140212,
+          "pole_t60_s": 2.235552416792251
+        },
+        {
+          "nominal_hz": 440.0,
+          "pole_hz": 440.04539845997147,
+          "pole_t60_s": 1.3309648302075292
+        },
+        {
+          "nominal_hz": 660.0,
+          "pole_hz": 659.9626461295503,
+          "pole_t60_s": 0.9822404522895694
+        },
+        {
+          "nominal_hz": 880.0,
+          "pole_hz": 879.9640343056667,
+          "pole_t60_s": 0.7915822072907835
+        }
+      ],
+      "measurements": {
+        "legacy": {
+          "strike_center_mode_2_relative": 4.164583480039353e-06,
+          "pickup_center_mode_2_relative": 3.920318024907043e-06,
+          "before_pickup_move_mode_2_relative": 3.920318024907043e-06,
+          "after_pickup_move_mode_2_relative": 0.9995492786594019,
+          "after_pickup_move_mode_2_relative_when_struck_at_node": 1.7778119809056413e-06,
+          "move_excitation_without_input_relative_rms": 0.0,
+          "exchange_strike_and_pickup_relative_rms": 0.0012009413516159161
+        },
+        "signed": {
+          "strike_center_mode_2_relative": 7.2278255589924145e-06,
+          "pickup_center_mode_2_relative": 7.2278255589924145e-06,
+          "before_pickup_move_mode_2_relative": 7.2278255589924145e-06,
+          "after_pickup_move_mode_2_relative": 0.9995586054516432,
+          "after_pickup_move_mode_2_relative_when_struck_at_node": 2.6227340110556595e-06,
+          "move_excitation_without_input_relative_rms": 0.0,
+          "exchange_strike_and_pickup_relative_rms": 0.0
+        }
+      },
+      "checks": {
+        "legacy": {
+          "node_at_least_60_db_down": true,
+          "pickup_recovers_existing_tail": true,
+          "moving_pickup_cannot_restore_unexcited_mode": true,
+          "moving_excitation_does_not_change_existing_tail": true,
+          "block_invariant_at_shared_event_sample": true,
+          "scipy_wave_match": true,
+          "matlab_wave_match": true,
+          "held_out_position_mapping_detectable": true
+        },
+        "signed": {
+          "node_at_least_60_db_down": true,
+          "pickup_recovers_existing_tail": true,
+          "moving_pickup_cannot_restore_unexcited_mode": true,
+          "moving_excitation_does_not_change_existing_tail": true,
+          "block_invariant_at_shared_event_sample": true,
+          "scipy_wave_match": true,
+          "matlab_wave_match": true,
+          "held_out_reciprocity": true
+        }
+      },
+      "renders": {
+        "reference-legacy": {
+          "scipy_relative_rms": 0.0003757933625000664,
+          "matlab_relative_rms": 0.000375793362500085,
+          "early_modal_weights": [
+            0.2509233554001608,
+            0.9999266635898791,
+            0.24775709554898048,
+            -3.7738793431131477e-07
+          ],
+          "late_modal_weights": [
+            0.2513311436135464,
+            0.9997237433412105,
+            0.24768240044270803,
+            -2.7186942898534472e-05
+          ]
+        },
+        "reference-signed": {
+          "scipy_relative_rms": 0.0004409753687616813,
+          "matlab_relative_rms": 0.000440975368761653,
+          "early_modal_weights": [
+            0.4998167489761139,
+            0.999924486479805,
+            0.5000137295680444,
+            -1.8533856159952484e-06
+          ],
+          "late_modal_weights": [
+            0.5000792887611437,
+            0.9997175210202757,
+            0.5001579081529981,
+            -5.7198788299006024e-05
+          ]
+        },
+        "strike_center-legacy": {
+          "scipy_relative_rms": 0.0007218104459544904,
+          "matlab_relative_rms": 0.00072181044595449,
+          "early_modal_weights": [
+            0.501674613083034,
+            -4.164278064437278e-06,
+            0.495444228480994,
+            -1.053275194486568e-06
+          ],
+          "late_modal_weights": [
+            0.5019341416158875,
+            1.913610662656015e-06,
+            0.4956137240499672,
+            1.0107604616846573e-06
+          ]
+        },
+        "strike_center-signed": {
+          "scipy_relative_rms": 0.0007167504316431185,
+          "matlab_relative_rms": 0.000716750431643094,
+          "early_modal_weights": [
+            0.7068491763231082,
+            -7.2272797604411e-06,
+            -0.7071185463316881,
+            -9.92718879988867e-08
+          ],
+          "late_modal_weights": [
+            0.7072156151486815,
+            1.7327587231158998e-06,
+            -0.7073375421933857,
+            2.4650041206666676e-05
+          ]
+        },
+        "pickup_center-legacy": {
+          "scipy_relative_rms": 0.0008709467502571541,
+          "matlab_relative_rms": 0.00087094675025715,
+          "early_modal_weights": [
+            0.4999934910784075,
+            -3.920030522856565e-06,
+            0.5000838064805595,
+            8.538381462736878e-07
+          ],
+          "late_modal_weights": [
+            0.5007981382821768,
+            1.6200112447193644e-05,
+            0.49998679800728213,
+            6.165313479108811e-05
+          ]
+        },
+        "pickup_center-signed": {
+          "scipy_relative_rms": 0.0007167504316431185,
+          "matlab_relative_rms": 0.000716750431643094,
+          "early_modal_weights": [
+            0.7068491763231082,
+            -7.2272797604411e-06,
+            -0.7071185463316881,
+            -9.92718879988867e-08
+          ],
+          "late_modal_weights": [
+            0.7072156151486815,
+            1.7327587231158998e-06,
+            -0.7073375421933857,
+            2.4650041206666676e-05
+          ]
+        },
+        "move_pickup-legacy": {
+          "scipy_relative_rms": 0.0008347608735877122,
+          "matlab_relative_rms": 0.000834760873587701,
+          "early_modal_weights": [
+            0.4999934910784075,
+            -3.920030522856565e-06,
+            0.5000838064805595,
+            8.538381462736878e-07
+          ],
+          "late_modal_weights": [
+            0.25133823599008365,
+            0.999273146515384,
+            0.2477235594339317,
+            -3.5528591067878475e-05
+          ]
+        },
+        "move_pickup-signed": {
+          "scipy_relative_rms": 0.0007167804037836066,
+          "matlab_relative_rms": 0.000716780403783581,
+          "early_modal_weights": [
+            0.7068491763231082,
+            -7.2272797604411e-06,
+            -0.7071185463316881,
+            -9.92718879988867e-08
+          ],
+          "late_modal_weights": [
+            0.5002815165574843,
+            0.9992762511566006,
+            0.4996328402451392,
+            -7.624857500762885e-05
+          ]
+        },
+        "strike_center_move_pickup-legacy": {
+          "scipy_relative_rms": 0.000713226822239268,
+          "matlab_relative_rms": 0.000713226822239268,
+          "early_modal_weights": [
+            0.9996370937615107,
+            -8.285268190234753e-06,
+            1.000027162184712,
+            -2.1104228959297867e-06
+          ],
+          "late_modal_weights": [
+            0.5019482217468486,
+            1.7773208485078402e-06,
+            0.4957139294480341,
+            1.7461960053588255e-05
+          ]
+        },
+        "strike_center_move_pickup-signed": {
+          "scipy_relative_rms": 0.0007144065646364095,
+          "matlab_relative_rms": 0.000714406564636409,
+          "early_modal_weights": [
+            0.9996370937615107,
+            -8.285268190234753e-06,
+            1.000027162184712,
+            -2.1104228959297867e-06
+          ],
+          "late_modal_weights": [
+            0.7075017406725931,
+            2.6219931438281283e-06,
+            -0.7066075775135994,
+            2.8186847556337458e-05
+          ]
+        },
+        "move_excitation-legacy": {
+          "scipy_relative_rms": 0.0003757933625000664,
+          "matlab_relative_rms": 0.000375793362500085,
+          "early_modal_weights": [
+            0.2509233554001608,
+            0.9999266635898791,
+            0.24775709554898048,
+            -3.7738793431131477e-07
+          ],
+          "late_modal_weights": [
+            0.2513311436135464,
+            0.9997237433412105,
+            0.24768240044270803,
+            -2.7186942898534472e-05
+          ]
+        },
+        "move_excitation-signed": {
+          "scipy_relative_rms": 0.0004409753687616813,
+          "matlab_relative_rms": 0.000440975368761653,
+          "early_modal_weights": [
+            0.4998167489761139,
+            0.999924486479805,
+            0.5000137295680444,
+            -1.8533856159952484e-06
+          ],
+          "late_modal_weights": [
+            0.5000792887611437,
+            0.9997175210202757,
+            0.5001579081529981,
+            -5.7198788299006024e-05
+          ]
+        },
+        "held_out-legacy": {
+          "scipy_relative_rms": 0.000541090585120231,
+          "matlab_relative_rms": 0.000541090585120233,
+          "early_modal_weights": [
+            0.7463187521523967,
+            0.21526214176734892,
+            0.029958016254068784,
+            0.9605878807106124
+          ],
+          "late_modal_weights": [
+            0.7468975076870616,
+            0.2151985836801168,
+            0.029998212463181257,
+            0.9605429435939487
+          ]
+        },
+        "held_out-signed": {
+          "scipy_relative_rms": 0.0006236144358732729,
+          "matlab_relative_rms": 0.000623614435873273,
+          "early_modal_weights": [
+            0.8631842859889727,
+            -0.464636880770224,
+            0.17244205039162955,
+            -0.9803977695813515
+          ],
+          "late_modal_weights": [
+            0.863629726984638,
+            -0.4645274502933558,
+            0.1725196974822359,
+            -0.9805211945168759
+          ]
+        },
+        "held_out_swap-legacy": {
+          "scipy_relative_rms": 0.0004049307107570839,
+          "matlab_relative_rms": 0.000404930710757084,
+          "early_modal_weights": [
+            0.7463646517780164,
+            0.21528808605719,
+            0.03014066241197875,
+            0.9616972165017496
+          ],
+          "late_modal_weights": [
+            0.7455953869895011,
+            0.21518289333369775,
+            0.030141150922779105,
+            0.9615964859205709
+          ]
+        },
+        "held_out_swap-signed": {
+          "scipy_relative_rms": 0.0006236144358732733,
+          "matlab_relative_rms": 0.000623614435873273,
+          "early_modal_weights": [
+            0.8631842859889727,
+            -0.464636880770224,
+            0.17244205039162955,
+            -0.9803977695813515
+          ],
+          "late_modal_weights": [
+            0.863629726984638,
+            -0.4645274502933558,
+            0.1725196974822359,
+            -0.9805211945168759
+          ]
+        }
+      }
+    }
+  ]
+}

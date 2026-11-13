@@ -455,4 +455,5 @@ private:
     float getPresetAmplitude(const MaterialPreset& material, int i) const;
     friend struct ResonatorMaturityAccess;
     friend struct ModalPoleCalibration;
+    friend struct ModalPositionCalibration;
 };

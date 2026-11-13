@@ -92,7 +92,8 @@ if(BUILD_TESTING)
         target_link_libraries(ResonatorCpuSoak PRIVATE psapi)
     endif()
     add_executable(ResonatorResearchTest tools/resonator_lab/research.cpp
-        tools/resonator_lab/modal_calibration/render_poles.cpp)
+        tools/resonator_lab/modal_calibration/render_poles.cpp
+        tools/resonator_lab/modal_calibration/render_positions.cpp)
     target_include_directories(ResonatorResearchTest PRIVATE $<TARGET_PROPERTY:MiawyResonator,INCLUDE_DIRECTORIES>)
     target_compile_definitions(ResonatorResearchTest PRIVATE $<TARGET_PROPERTY:MiawyResonator,COMPILE_DEFINITIONS>)
     target_link_libraries(ResonatorResearchTest PRIVATE MiawyResonator MiawyResonatorAssets)

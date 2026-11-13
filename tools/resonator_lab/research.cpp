@@ -5,6 +5,7 @@
 #include <stdexcept>
 
 int runModalPoleCalibration(const juce::File& output);
+int runModalPositionCalibration(const juce::File& manifest, const juce::File& output);
 
 namespace
 {
@@ -89,6 +90,9 @@ int main(int argc,char** argv)
         juce::ScopedJuceInitialiser_GUI gui;
         if (argc == 3 && juce::String::fromUTF8(argv[1]) == "--modal-pole-calibration")
             return runModalPoleCalibration(juce::File(juce::String::fromUTF8(argv[2])));
+        if (argc == 4 && juce::String::fromUTF8(argv[1]) == "--modal-position-calibration")
+            return runModalPositionCalibration(juce::File(juce::String::fromUTF8(argv[2])),
+                                               juce::File(juce::String::fromUTF8(argv[3])));
         const bool full=argc==2;
         juce::File root=full?juce::File(juce::String::fromUTF8(argv[1])):juce::File::getSpecialLocation(juce::File::tempDirectory);
         if(full) require(!root.exists() && root.createDirectory().wasOk(),"new research output directory required");
