@@ -1,0 +1,428 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>MASTER SPARK — 设计稿 v3 · 数字化界面 × MI 配色与纹理</title>
+<style>
+@font-face { font-family: "Inter MS"; src: url("../../../Resources/fonts/Inter-Medium.ttf"); font-weight: 500; }
+body { margin: 0; background: #0b0c0d; color: #cfd3d4; font: 13px/1.55 "Inter MS", "Segoe UI", sans-serif; }
+header.doc { max-width: 1120px; margin: 0 auto; padding: 28px 20px 6px; }
+header.doc h1 { font-size: 22px; margin: 0 0 4px; color: #fff; font-weight: 500; }
+header.doc p { margin: 2px 0; color: #8f9698; max-width: 1060px; }
+.bar { display: flex; gap: 8px; margin: 14px 0 0; }
+.bar button { background: #1b1d1e; color: #cfd3d4; border: 1px solid #34383a; border-radius: 4px; padding: 6px 12px; font: inherit; cursor: pointer; }
+.bar button.on { border-color: #e9e8e4; color: #fff; }
+section.board { max-width: 1120px; margin: 26px auto; padding: 0 20px; }
+section.board h2 { font-size: 15px; font-weight: 500; color: #fff; margin: 0 0 4px; }
+section.board .note { color: #8f9698; margin: 0 0 10px; max-width: 1060px; }
+.frame { width: 1080px; height: 720px; box-shadow: 0 20px 60px rgba(0,0,0,.6); overflow: hidden; }
+svg text { font-family: "Inter MS", "Segoe UI", sans-serif; }
+</style>
+</head>
+<body>
+<header class="doc">
+  <h1>MASTER SPARK — 设计稿 v3 · Arturia 式数字界面 × Mutable Instruments 配色与纹理</h1>
+  <p>结构与交互取自数字合成器界面：每个引擎页顶部是一块大的实时显示屏（屏内可直接拖动：弦电平、拾音位置、激励/拾音点），屏下是带数值弧的旋钮模块，模块底部各有一块小屏，显示该组参数的作用曲线。右侧常驻 MASTER 列：Blend、示波器、电平表。</p>
+  <p>MI 的贡献只限于配色与细节纹理：铝灰底色配黑字，加上青、紫、琥珀、珊瑚、信号黄的点缀；面板铺点阵，模块标题条用斜线排线，角上印套准十字，标题旁带线稿小图标，旋钮帽中心用彩色圆点标明所属分组。</p>
+  <div class="bar" id="skinbar">
+    <button data-skin="porcelain" class="on">Aluminium（porcelain，默认）</button>
+    <button data-skin="graphite">Graphite</button>
+  </div>
+</header>
+
+<section class="board">
+  <h2>01 · Resochord</h2>
+  <p class="note">主屏：六根弦横向排列，波形振幅按弦能量绘制；左侧 LED 点击切换 On，右侧电平条可直接拖动；竖直虚线是拾音位置，拖动屏顶的把手调节；屏底的两八度键盘显示音阶、六根弦的音和根音；选中的弦整行高亮，并对应下方的 STRING 检查器。底部四个模块各带一块小屏：MODEL 显示三站谱线形变，EXCITE 显示激励包络，TONE 显示 tilt、shimmer 与 buzz 的频响，SPACE 显示六根弦在立体声场中的位置。</p>
+  <div class="frame" id="f-reso"></div>
+</section>
+<section class="board">
+  <h2>02 · ModalSynth</h2>
+  <p class="note">主屏左侧是模态谱（发光柱按对数频率排布，奇偶模态分 L/R 两色，柱顶短线表示 T60），右侧是物体视图：当前 Shape 的线稿，上面有可拖动的激励点 ● 和拾音点 ▲，以及 Material 色条。下方 PITCH 与 BODY 两组；两排模块依次是 RESONANCE、POSITION，以及 INPUT（附滤波器响应小屏）、MIDI EXCITER（附锤击力曲线小屏）。</p>
+  <div class="frame" id="f-modal"></div>
+</section>
+<section class="board">
+  <h2>03 · 组件与纹理规格</h2>
+  <div class="frame" id="f-kit"></div>
+</section>
+
+<script>
+const SKINS = {
+  porcelain: {
+    bg:'#d6d5d0', surface:'#ecebe7', surface2:'#e1e0db', line:'#c3c2bc', ink:'#1c1d1d', ink2:'#5e6261', ink3:'#9b9e9b',
+    screen:'#15181b', screen2:'#1c2024', screenLine:'#262b30', screenText:'#e9efec', screenDim:'#6f7a78',
+    reso:'#2f9c8c', modal:'#7a5fb0', master:'#d1842c', coral:'#e2553f', yellow:'#e2b93b',
+    cap:'#f8f7f3', capEdge:'#b9b8b2', track:'#cfcec8', ind:'#1c1d1d', shadow:'rgba(40,36,28,.28)', header:'#f3f2ee'
+  },
+  graphite: {
+    bg:'#111314', surface:'#1b1e20', surface2:'#22262a', line:'#30363a', ink:'#eceeed', ink2:'#9aa3a6', ink3:'#5c6569',
+    screen:'#0a0c0e', screen2:'#111418', screenLine:'#1c2126', screenText:'#e9efec', screenDim:'#5f6a6e',
+    reso:'#4fc2b0', modal:'#a68be0', master:'#f0a24a', coral:'#ff6a50', yellow:'#f2cf55',
+    cap:'#3a4145', capEdge:'#14181a', track:'#30363a', ind:'#f2f4f4', shadow:'rgba(0,0,0,.6)', header:'#16191b'
+  }
+};
+let S = SKINS.porcelain;
+
+// --------------------------------------------------------------------------- primitives
+const esc = s => String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;');
+const T = (x,y,s,{size=10,fill=S.ink,anchor='start',w=500,op=1}={}) =>
+  `<text x="${x}" y="${y}" font-size="${size}" fill="${fill}" text-anchor="${anchor}" font-weight="${w}" opacity="${op}">${esc(s)}</text>`;
+const R = (x,y,w,h,{fill='none',stroke='none',r=0,sw=1,op=1,extra=''}={}) =>
+  `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" fill="${fill}" stroke="${stroke}" stroke-width="${sw}" opacity="${op}" ${extra}/>`;
+const L = (x1,y1,x2,y2,{stroke=S.ink,sw=1,dash='',op=1}={}) =>
+  `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${stroke}" stroke-width="${sw}" stroke-dasharray="${dash}" opacity="${op}" stroke-linecap="round"/>`;
+const C = (cx,cy,r,{fill='none',stroke='none',sw=1,op=1,extra=''}={}) =>
+  `<circle cx="${cx}" cy="${cy}" r="${r}" fill="${fill}" stroke="${stroke}" stroke-width="${sw}" opacity="${op}" ${extra}/>`;
+const P = (d,{stroke=S.ink,sw=1,fill='none',op=1,dash='',extra=''}={}) => `<path d="${d}" stroke="${stroke}" stroke-width="${sw}" fill="${fill}" opacity="${op}" stroke-dasharray="${dash}" stroke-linecap="round" stroke-linejoin="round" ${extra}/>`;
+const polar = (cx,cy,r,deg) => { const a = deg*Math.PI/180; return [cx + r*Math.sin(a), cy - r*Math.cos(a)]; };
+function arcD(cx,cy,r,a0,a1){ if (a1<a0) [a0,a1]=[a1,a0]; const [x0,y0]=polar(cx,cy,r,a0),[x1,y1]=polar(cx,cy,r,a1); return `M${x0.toFixed(2)} ${y0.toFixed(2)} A${r} ${r} 0 ${a1-a0>180?1:0} 1 ${x1.toFixed(2)} ${y1.toFixed(2)}`; }
+const glow = (svg) => `<g filter="url(#glow)" opacity=".75">${svg}</g>${svg}`;
+
+function defs(){
+  return `<defs>
+  <pattern id="dots" width="8" height="8" patternUnits="userSpaceOnUse"><circle cx="1.5" cy="1.5" r=".75" fill="${S.ink}" opacity=".13"/></pattern>
+  <pattern id="hatch" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="5" stroke="${S.ink}" stroke-width="1" opacity=".16"/></pattern>
+  <pattern id="sgrid" width="24" height="24" patternUnits="userSpaceOnUse"><path d="M24 0 H0 V24" fill="none" stroke="${S.screenLine}" stroke-width="1"/></pattern>
+  <pattern id="sdots" width="6" height="6" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r=".6" fill="#ffffff" opacity=".05"/></pattern>
+  <filter id="glow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="2.6"/></filter>
+  <filter id="sh" x="-40%" y="-40%" width="180%" height="190%"><feDropShadow dx="0" dy="1.5" stdDeviation="1.6" flood-color="${S.shadow}"/></filter>
+  <linearGradient id="bl" x1="0" x2="1"><stop offset="0" stop-color="${S.reso}"/><stop offset="1" stop-color="${S.modal}"/></linearGradient>
+  <linearGradient id="fadeR" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="${S.reso}" stop-opacity=".15"/><stop offset="1" stop-color="${S.reso}"/></linearGradient>
+  <linearGradient id="fadeM" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="${S.modal}" stop-opacity=".15"/><stop offset="1" stop-color="${S.modal}"/></linearGradient>
+  </defs>`;
+}
+// registration mark "+" (MI print detail)
+const reg = (x,y) => L(x-4,y,x+4,y,{stroke:S.ink,sw:.8,op:.45}) + L(x,y-4,x,y+4,{stroke:S.ink,sw:.8,op:.45});
+// tiny line-art glyphs for module titles
+const GLYPH = {
+  wave:(x,y,c)=>P(`M${x} ${y} q3 -6 6 0 t6 0 t6 0`,{stroke:c,sw:1.3}),
+  bars:(x,y,c)=>[0,1,2,3].map(i=>L(x+i*4.5,y+4,x+i*4.5,y+4-[6,10,4,8][i],{stroke:c,sw:1.6})).join(''),
+  morph:(x,y,c)=>P(`M${x} ${y+3} L${x+6} ${y-5} L${x+12} ${y+3} L${x+18} ${y-5}`,{stroke:c,sw:1.3}),
+  spark:(x,y,c)=>[0,45,90,135].map(a=>{const[x0,y0]=polar(x+8,y,2,a),[x1,y1]=polar(x+8,y,6,a),[x2,y2]=polar(x+8,y,2,a+180),[x3,y3]=polar(x+8,y,6,a+180);return L(x0,y0,x1,y1,{stroke:c,sw:1.2})+L(x2,y2,x3,y3,{stroke:c,sw:1.2});}).join(''),
+  field:(x,y,c)=>C(x+8,y,6,{stroke:c,sw:1.2})+C(x+8,y,1.6,{fill:c}),
+  key:(x,y,c)=>[0,1,2,3].map(i=>R(x+i*5,y-6,4,11,{stroke:c,sw:1,r:1})).join(''),
+  body:(x,y,c)=>R(x,y-5,16,10,{stroke:c,sw:1.2,r:1})+L(x+3,y-5,x+3,y+5,{stroke:c,sw:.8})+L(x+8,y-5,x+8,y+5,{stroke:c,sw:.8}),
+  dot:(x,y,c)=>C(x+5,y,3.5,{fill:c})
+};
+
+function module(x,y,w,h,title,n,accent,glyph,right=''){
+  let s = R(x,y,w,h,{fill:S.surface,stroke:S.line,r:5}) + R(x,y,w,h,{fill:'url(#dots)',r:5});
+  s += `<clipPath id="c${x}_${y}"><rect x="${x}" y="${y}" width="${w}" height="22" rx="5"/></clipPath>`;
+  s += `<g clip-path="url(#c${x}_${y})">` + R(x,y,w,22,{fill:S.surface2}) + R(x,y,w,22,{fill:'url(#hatch)'}) + `</g>`;
+  s += L(x,y+22,x+w,y+22,{stroke:S.line});
+  s += R(x+8,y+5,18,12,{fill:accent,r:2}) + T(x+17,y+14.5,n,{size:8.5,fill:'#fff',anchor:'middle',w:700});
+  s += R(x+30,y+4,title.length*6.6+(glyph?30:10),14,{fill:S.surface2});
+  s += T(x+34,y+15,title,{size:10,w:700});
+  if (glyph) s += GLYPH[glyph](x+40+title.length*6.6,y+11,accent);
+  if (right) s += T(x+w-10,y+15,right,{size:9,fill:S.ink2,anchor:'end'});
+  s += reg(x+w-7,y+h-7) + reg(x+7,y+h-7);
+  return s;
+}
+function screen(x,y,w,h){
+  return R(x,y,w,h,{fill:S.screen,stroke:S.line,r:5}) + R(x+1,y+1,w-2,h-2,{fill:'url(#sgrid)',r:4}) + R(x+1,y+1,w-2,h-2,{fill:'url(#sdots)',r:4}) +
+    R(x+1,y+1,w-2,3,{fill:'#000',op:.35,r:2});
+}
+// digital knob: value arc + flat cap with MI coloured group dot
+function knob(cx,cy,d,v,label,value,{accent=S.reso,bipolar=false,dot=null,dim=false,big=false}={}){
+  const r=d/2, a=-135+270*v, tw = d>=60?4:3;
+  let s = `<g opacity="${dim?0.4:1}">`;
+  s += P(arcD(cx,cy,r,-135,135),{stroke:S.track,sw:tw});
+  const from = bipolar?0:-135;
+  if (Math.abs(a-from)>.5) s += P(arcD(cx,cy,r,Math.min(a,from),Math.max(a,from)),{stroke:accent,sw:tw});
+  const [hx,hy]=polar(cx,cy,r,a); s += C(hx,hy,tw*0.9,{fill:accent});
+  s += C(cx,cy,r*0.72,{fill:S.cap,stroke:S.capEdge,sw:.8,extra:'filter="url(#sh)"'});
+  const [x0,y0]=polar(cx,cy,r*0.3,a),[x1,y1]=polar(cx,cy,r*0.66,a); s += L(x0,y0,x1,y1,{stroke:S.ind,sw:d>=60?2.6:2});
+  if (dot) s += C(cx,cy,d>=60?4:2.6,{fill:dot});
+  if (label) s += T(cx,cy+r+15,label,{size:big?11:9.5,anchor:'middle',w:600});
+  if (value) s += T(cx,cy+r+27,value,{size:9.5,anchor:'middle',fill:S.ink2});
+  return s+'</g>';
+}
+function seg(x,y,w,h,items,active,accent){
+  const cw=w/items.length; let s=R(x,y,w,h,{fill:S.surface2,stroke:S.line,r:4});
+  items.forEach((it,i)=>{ const on=i===active; if (on) s += R(x+i*cw+2,y+2,cw-4,h-4,{fill:accent,r:3});
+    s += T(x+i*cw+cw/2,y+h/2+3.5,it,{size:9.5,anchor:'middle',fill:on?'#fff':S.ink2,w:on?700:500}); });
+  return s;
+}
+function dropdown(x,y,w,h,label,value,accent){
+  return T(x,y-5,label,{size:8.5,fill:S.ink2,w:600}) + R(x,y,w,h,{fill:S.cap,stroke:S.line,r:4}) + R(x,y,3,h,{fill:accent,r:1.5}) +
+    T(x+10,y+h/2+4,value,{size:11}) + P(`M${x+w-16} ${y+h/2-2} l4 4 l4 -4`,{stroke:S.ink2,sw:1.4});
+}
+function toggle(x,y,w,label,on,accent){
+  return R(x,y,w,20,{fill:on?S.cap:S.surface2,stroke:on?accent:S.line,r:10}) + C(x+10,y+10,4,{fill:on?accent:S.ink3}) +
+    (on?C(x+10,y+10,7,{fill:accent,op:.25}):'') + T(x+20,y+13.5,label,{size:9.5,w:600,fill:on?S.ink:S.ink2});
+}
+function readout(x,y,w,h,big,unit,sub,accent,size=20){
+  return R(x,y,w,h,{fill:S.screen,stroke:S.line,r:4}) + R(x+1,y+1,w-2,h-2,{fill:'url(#sdots)',r:3}) +
+    T(x+10,y+h/2+size*0.35,big,{size,fill:S.screenText,w:600}) + T(x+12+big.length*size*0.58,y+h/2+size*0.35,unit,{size:10,fill:S.screenDim}) +
+    T(x+w-9,y+h/2+5,sub,{size:9.5,fill:accent,anchor:'end',w:600});
+}
+
+// --------------------------------------------------------------------------- shell
+function header(engine){
+  let s = R(0,0,1080,46,{fill:S.header}) + L(0,46,1080,46,{stroke:S.line}) + R(0,46,1080,4,{fill:'url(#hatch)'});
+  const sx=24, sy=23; s += C(sx,sy,6.5,{stroke:S.master,sw:1.8});
+  for (let i=0;i<8;i++){ const[a,b]=polar(sx,sy,9,i*45),[c,d]=polar(sx,sy,i%2?11:13,i*45); s += L(a,b,c,d,{stroke:S.master,sw:1.4}); }
+  s += T(44,28,'MASTER SPARK',{size:15,w:700}) + T(166,28,'excillex',{size:9.5,fill:S.ink2});
+  // engine tabs
+  [['RESOCHORD',S.reso],['MODALSYNTH',S.modal]].forEach(([n,c],i)=>{ const x=232+i*124, on=(engine==='modal')===(i===1);
+    s += R(x,9,118,28,{fill:on?S.cap:'none',stroke:on?S.line:'none',r:4}) + T(x+59,27,n,{size:11,anchor:'middle',w:on?700:500,fill:on?S.ink:S.ink2});
+    if (on) s += R(x+14,33,90,3,{fill:c,r:1.5}); });
+  // preset browser (digital)
+  s += R(498,8,330,30,{fill:S.screen,r:4}) + R(499,9,328,28,{fill:'url(#sdots)',r:3});
+  s += P(`M512 23 l6 -5 v10 z`,{fill:S.screenDim,stroke:'none'}) + P(`M814 23 l-6 -5 v10 z`,{fill:S.screenDim,stroke:'none'});
+  s += R(530,15,40,16,{fill:S.reso,r:3,op:.9}) + T(550,26.5,'PAD',{size:8.5,fill:'#fff',anchor:'middle',w:700});
+  s += T(580,27.5,'Glass Halo',{size:13,fill:S.screenText,w:600}) + T(796,27,'♡  factory',{size:9,fill:S.screenDim,anchor:'end'});
+  [['LOAD',842],['SAVE',894],['CLEAR',946]].forEach(([t,x])=>{ s += R(x,10,46,26,{fill:S.cap,stroke:S.line,r:4}) + T(x+23,27,t,{size:9.5,anchor:'middle',w:600}); });
+  s += R(998,10,70,26,{fill:S.cap,stroke:S.line,r:4}) + C(1012,23,5,{stroke:S.ink2,sw:1.5}) + C(1012,23,1.6,{fill:S.ink2}) + T(1024,27,'100 %',{size:9.5,w:600});
+  return s;
+}
+function status(t){
+  return R(0,694,1080,26,{fill:S.header}) + L(0,694,1080,694,{stroke:S.line}) + R(0,694,4,26,{fill:S.reso}) +
+    T(14,711,t[0],{size:10,w:700}) + T(14+t[0].length*6.4+10,711,t[1],{size:10,fill:S.ink2}) +
+    C(870,707,3.5,{fill:S.master}) + T(880,711,'MIDI C4 · 96',{size:9.5,fill:S.ink2}) + T(1066,711,'48 kHz · CPU 3.4 %',{size:9.5,fill:S.ink2,anchor:'end'});
+}
+function master(){
+  const X=850, Y=56, W=218;
+  let s = module(X,Y,W,632,'MASTER','∑',S.master,'spark');
+  const cx=X+W/2, cy=Y+124;
+  s += P(arcD(cx,cy,54,-135,135),{stroke:S.track,sw:6});
+  s += P(arcD(cx,cy,54,-135,-135+270*0.62),{stroke:'url(#bl)',sw:6});
+  s += knob(cx,cy,84,0.62,'','',{accent:'none'}).replace(/<path[^>]*stroke="none"[^>]*\/>/g,'');
+  s += T(X+16,Y+190,'R',{size:10,fill:S.reso,w:700}) + T(X+W-16,Y+190,'M',{size:10,fill:S.modal,anchor:'end',w:700});
+  s += T(cx,Y+56,'BLEND',{size:10,anchor:'middle',w:700});
+  s += readout(X+34,Y+184,150,30,'38 / 62','',' R / M',S.master);
+  // scope
+  s += screen(X+12,Y+226,W-24,64);
+  let d=''; for (let t=0;t<=96;t++){ const u=t/96; const yv = Math.sin(u*Math.PI*6)*Math.exp(-u*1.2)*18 + Math.sin(u*Math.PI*19)*4; d += (t?'L':'M')+(X+16+u*(W-32)).toFixed(1)+' '+(Y+258-yv).toFixed(1); }
+  s += glow(P(d,{stroke:S.reso,sw:1.4})) + T(X+18,Y+240,'OUT',{size:8,fill:S.screenDim,w:600});
+  s += knob(X+60,Y+336,46,0.5,'DRY / WET','50 %',{accent:S.master,dot:S.master});
+  s += knob(X+158,Y+336,46,0.667,'OUTPUT','0.0 dB',{accent:S.master,bipolar:true,dot:S.master});
+  // meters
+  s += screen(X+12,Y+404,W-24,150);
+  const lv=[.64,.58];
+  for (let ch=0;ch<2;ch++){ for (let i=0;i<24;i++){ const yy=Y+542-i*5.6, on=i/24<lv[ch], col=i>=21?S.coral:i>=17?S.yellow:S.reso;
+      s += R(X+36+ch*20,yy,14,3.8,{fill:on?col:S.screenLine,r:1}); } }
+  ['0','-6','-12','-24','-48'].forEach((t,i)=>s += T(X+82,Y+[414,438,462,500,540][i],t,{size:7.5,fill:S.screenDim}));
+  s += T(X+43,Y+422,'L',{size:7.5,fill:S.screenDim,anchor:'middle'}) + T(X+63,Y+422,'R',{size:7.5,fill:S.screenDim,anchor:'middle'});
+  s += T(X+120,Y+424,'GR',{size:8,fill:S.screenDim,w:600}) + R(X+124,Y+432,10,110,{fill:S.screenLine,r:2}) + R(X+124,Y+432,10,14,{fill:S.master,r:2});
+  s += T(X+144,Y+444,'-0.8',{size:8.5,fill:S.master}) + T(X+144,Y+540,'-6.1 dBFS',{size:8.5,fill:S.screenText});
+  s += toggle(X+14,Y+568,90,'LIMITER',true,S.master) + toggle(X+112,Y+568,92,'BYPASS',false,S.coral);
+  s += T(X+14,Y+612,'engines',{size:8.5,fill:S.ink2}) + C(X+68,Y+609,3,{fill:S.reso}) + T(X+75,Y+612,'R',{size:8.5,w:700}) + C(X+90,Y+609,3,{fill:S.modal}) + T(X+97,Y+612,'M active',{size:8.5,w:700});
+  return s;
+}
+
+// --------------------------------------------------------------------------- Resochord
+function resochord(){
+  const X=12, Y=56, A=S.reso;
+  let s = screen(X,Y,830,250);
+  s += T(X+14,Y+20,'STRINGS',{size:10,fill:S.screenText,w:700}) + T(X+78,Y+20,'chord · Lydian 13th · root C',{size:9.5,fill:S.screenDim});
+  s += T(X+816,Y+20,'drag level ▸   click ● on/off   drag ▼ pickup',{size:9,fill:S.screenDim,anchor:'end'});
+  const st=[['C4',261.6,1,.86,.9,0],['E4',329.6,1,.72,.6,-0.198],['G4',392.0,1,.80,1,-0.076],['B4',493.9,1,.55,.35,0.274],['D5',587.3,0,.60,0,0.151],['F#5',740.0,0,.48,0,-0.291]];
+  const wx0=X+128, wx1=X+640, pickup=0.18, sel=2;
+  // pickup handle
+  const px = wx0+(wx1-wx0)*pickup;
+  s += L(px,Y+30,px,Y+214,{stroke:S.master,dash:'3 4',sw:1}) + P(`M${px-6} ${Y+28} h12 l-6 7 z`,{fill:S.master,stroke:'none'}) + T(px+10,Y+36,'pickup 18 %',{size:8.5,fill:S.master});
+  st.forEach(([n,hz,on,lv,en,det],i)=>{
+    const ry = Y+50+i*28, isSel=i===sel;
+    if (isSel) s += R(X+6,ry-12,818,26,{fill:A,op:.12,r:3}) + R(X+6,ry-12,2.5,26,{fill:A,r:1});
+    s += C(X+20,ry+1,4,{fill:on?A:S.screenLine}) + (on?C(X+20,ry+1,7,{fill:A,op:.25}):'');
+    s += T(X+32,ry+5,String(i+1),{size:9,fill:S.screenDim,w:700}) + T(X+44,ry+5,n,{size:12,fill:on?S.screenText:S.screenDim,w:700});
+    s += T(X+118,ry+5,hz.toFixed(1),{size:9,fill:S.screenDim,anchor:'end'});
+    // standing wave
+    const k = 2+i, amp = on?3+en*7:0; let d='';
+    for (let t=0;t<=120;t++){ const u=t/120; d += (t?'L':'M')+(wx0+(wx1-wx0)*u).toFixed(1)+' '+(ry+1-amp*Math.sin(Math.PI*u)*Math.sin(Math.PI*k*u)).toFixed(1); }
+    s += C(wx0,ry+1,2,{fill:S.screenDim}) + C(wx1,ry+1,2,{fill:S.screenDim});
+    s += on ? glow(P(d,{stroke:A,sw:1.5})) : P(d,{stroke:S.screenLine,sw:1.5});
+    s += T(wx1+12,ry+5,(det>=0?'+':'')+Math.round(det*100)+'¢',{size:8.5,fill:S.screenDim});
+    // level bar
+    const bx=X+686, bw=110;
+    s += R(bx,ry-3,bw,8,{fill:S.screenLine,r:2}) + R(bx,ry-3,bw*lv,8,{fill:on?A:S.screenDim,r:2,op:on?1:.5}) + R(bx+bw*lv-1.5,ry-6,3,14,{fill:S.screenText,r:1});
+    s += T(X+816,ry+5,Math.round(lv*100),{size:9,fill:S.screenDim,anchor:'end'});
+  });
+  // keyboard strip (2 octaves) at screen bottom
+  const kx=wx0, kw=(wx1-wx0)/14, ky=Y+222;
+  const whites=[0,2,4,5,7,9,11], scale=[0,2,4,6,7,9,11], strings=[0,4,7,11,14,18]; // semis from C4
+  s += T(X+14,ky+15,'C4 – B5',{size:9,fill:S.screenDim});
+  for (let o=0;o<2;o++) whites.forEach((pc,i)=>{ const semi=o*12+pc, x=kx+(o*7+i)*kw, isStr=strings.includes(semi), inS=scale.includes(pc);
+    s += R(x,ky,kw-1.5,20,{fill:isStr?A:S.screen2,stroke:S.screenLine,r:2,op:1}); if (pc===0&&o===0) s += C(x+kw/2,ky+15,2.5,{fill:S.master}); else if (inS&&!isStr) s += C(x+kw/2,ky+15,1.6,{fill:S.screenDim}); });
+  for (let o=0;o<2;o++) [[1,0],[3,1],[6,3],[8,4],[10,5]].forEach(([pc,i])=>{ const semi=o*12+pc, x=kx+(o*7+i+1)*kw-kw*0.3, isStr=strings.includes(semi);
+    s += R(x,ky,kw*0.6,12,{fill:isStr?A:'#05070a',r:1.5}); if (scale.includes(pc)&&!isStr) s += C(x+kw*0.3,ky+8,1.4,{fill:S.screenDim}); });
+
+  // Row A: PITCH | STRING inspector
+  const ay=Y+262;
+  s += module(X,ay,400,120,'PITCH','1',A,'key');
+  s += seg(X+14,ay+32,372,24,['Free','Scale','Chord','MIDI','MIDI All'],2,A);
+  s += dropdown(X+14,ay+78,62,28,'ROOT','C',A) + dropdown(X+84,ay+78,166,28,'CHORD','Lydian 13th',A);
+  s += knob(X+282,ay+92,28,0.32,'','',{accent:A,dot:A}) + T(X+282,ay+71,'DETUNE',{size:8.5,anchor:'middle',w:600,fill:S.ink2});
+  s += toggle(X+306,ay+70,80,'LINK',true,A) + toggle(X+306,ay+94,80,'LOOP',true,A);
+  s += module(X+408,ay,422,120,'STRING 3 · G4','2',A,'wave','T60 ≈ 3.4 s');
+  s += seg(X+600,ay+3,140,16,['1','2','3','4','5','6'],2,A).replace(/font-size="9.5"/g,'font-size="8.5"');
+  s += readout(X+422,ay+32,170,40,'392.00','Hz','G4 +0',A);
+  // fine slider
+  s += R(X+422,ay+88,170,4,{fill:S.track,r:2}) + R(X+422,ay+88,170*0.47,4,{fill:A,r:2}) + C(X+422+170*0.47,ay+90,6,{fill:S.cap,stroke:S.capEdge,extra:'filter="url(#sh)"'});
+  s += T(X+422,ay+108,'frequency · fine',{size:8.5,fill:S.ink2});
+  s += knob(X+636,ay+68,40,0.80,'FEEDBACK','80 %',{accent:A,dot:A});
+  s += knob(X+710,ay+68,40,0.62,'DAMPING','8.0 kHz',{accent:A,dot:A});
+  s += knob(X+784,ay+68,40,0.49,'DETUNE','-4.2 ¢',{accent:A,bipolar:true,dot:S.yellow});
+  s += T(X+673,ay+28+0,'',{});
+
+  // Row B: modules with mini screens
+  const by=Y+394, mh=238;
+  const mods=[['MODEL','3','morph',0,200],['EXCITE','4','spark',208,428],['TONE','5','bars',436,656],['SPACE','6','field',664,830]];
+  mods.forEach(([t,n,g,x0,x1])=>{ s += module(X+x0,by,x1-x0,mh,t,n,A,g); });
+  // MODEL
+  s += knob(X+100,by+78,70,0.2,'STRING MODEL','Harm / Neg 0.40',{accent:A,dot:A,big:true});
+  s += screen(X+12,by+150,176,76);
+  const previews=[[1,2,3,4,5,6,7,8],[1,3,5,7],[1,2.3,3.9,5.8,8.1]];
+  ['harm','neg','disp'].forEach((nm,i)=>{ const bx=X+18+i*58; previews[i].forEach(r0=>{ const lx=bx+4+Math.log2(r0)/3.1*44; s += L(lx,by+212,lx,by+212-34/Math.sqrt(r0),{stroke:A,sw:1.6,op:i<2?1:.4}); });
+    s += T(bx+26,by+222,nm,{size:8,fill:i<2?S.screenText:S.screenDim,anchor:'middle'}); });
+  s += R(X+18+0.2*164,by+156,2,48,{fill:S.master});
+  // EXCITE
+  [['STRIKE',.35,'35 %'],['AIR',.2,'20 %'],['BOW',0,'0 %'],['PRESSURE',.5,'50 %']].forEach((k,i)=>s += knob(X+236+i*55,by+66,40,k[1],k[0],k[2],{accent:A,dot:i<2?S.coral:S.yellow}));
+  s += screen(X+220,by+150,196,76);
+  let e='M'+(X+226)+' '+(by+214); for (let t=0;t<=60;t++){ const u=t/60; const v = u<0.06? u/0.06 : Math.exp(-(u-0.06)*5); e += ` L${(X+226+u*184).toFixed(1)} ${(by+214-v*52).toFixed(1)}`; }
+  s += glow(P(e,{stroke:S.coral,sw:1.5})) + T(X+226,by+164,'strike burst · 8 ms',{size:8,fill:S.screenDim});
+  let b=''; for (let t=0;t<=60;t++){ const u=t/60; b += (t?'L':'M')+(X+226+u*184).toFixed(1)+' '+(by+214-20*(1-Math.exp(-u*4))).toFixed(1); } s += P(b,{stroke:S.yellow,sw:1.2,dash:'3 3'});
+  // TONE
+  [['SOFTNESS',.45,'45 %'],['BUZZ',.12,'12 %'],['EVEN',.3,'30 %'],['SHIMMER',.6,'60 %']].forEach((k,i)=>s += knob(X+464+i*55,by+66,40,k[1],k[0],k[2],{accent:A,dot:A}));
+  s += screen(X+448,by+150,196,76);
+  let tc=''; for (let t=0;t<=80;t++){ const u=t/80; const v = 0.15*(u-0.5)*2 + 0.25*Math.exp(-Math.pow((u-0.82)*7,2)) - 0.12*u*0.45; tc += (t?'L':'M')+(X+454+u*184).toFixed(1)+' '+(by+190-v*70).toFixed(1); }
+  s += L(X+454,by+190,X+638,by+190,{stroke:S.screenLine}) + glow(P(tc,{stroke:A,sw:1.5}));
+  ['100','1k','10k'].forEach((f,i)=>s += T(X+470+i*70,by+222,f,{size:7.5,fill:S.screenDim,anchor:'middle'}));
+  // SPACE
+  [['PICKUP',.18,'18 %'],['TILT',.6,'+20 %',1],['SPREAD',.7,'70 %']].forEach((k,i)=>s += knob(X+694+i*52,by+66,38,k[1],k[0],k[2],{accent:A,bipolar:!!k[3],dot:S.master}));
+  s += screen(X+676,by+150,142,76);
+  s += P(arcD(X+747,by+222,58,-70,70),{stroke:S.screenLine,sw:1}) + L(X+747,by+222,X+747,by+164,{stroke:S.screenLine});
+  for (let i=0;i<6;i++){ const pan = 0.5+0.7*(i/5-0.5), ang=-60+120*pan, [x,y]=polar(X+747,by+222,48,ang); const on=i<4;
+    s += C(x,y,4,{fill:on?A:S.screenLine}) + (on?C(x,y,7,{fill:A,op:.25}):'') + T(x,y-7,String(i+1),{size:7.5,fill:S.screenDim,anchor:'middle'}); }
+  s += T(X+684,by+164,'L',{size:8,fill:S.screenDim}) + T(X+810,by+164,'R',{size:8,fill:S.screenDim,anchor:'end'});
+  return s;
+}
+
+// --------------------------------------------------------------------------- ModalSynth
+const PLATE=[1,2.5,2.51,4,5,5.02,6.5,6.526,8.5,8.534,9,10,10.04,12.5,12.55,13,13.052,14.5,14.558,16,17,17.068,18.5,18.574];
+const BEAM=[1,2.7565,5.4039,8.933,13.3443,18.6379,24.8138,31.8719,39.8123,48.635,58.3399,68.9271,80.3966,92.7483,105.98,120.1,135.1,150.98,167.74,185.39,203.92,223.33,243.62,264.79];
+const METAL=[1,.85,.7,.6,.5,.4,.3,.2,.15,.11,.08,.06,.04,.03,.02,.01,.0093,.0086,.008,.0075,.007,.0065,.006,.0056];
+function modal(){
+  const X=12, Y=56, A=S.modal;
+  let s = screen(X,Y,830,250);
+  s += T(X+14,Y+20,'MODES',{size:10,fill:S.screenText,w:700}) + T(X+66,Y+20,'24 · plate → beam 0.37 · metal · A3 220 Hz',{size:9.5,fill:S.screenDim});
+  const gx=X+20, gw=580, base=Y+214;
+  const fx=f=>gx+(Math.log10(f)-Math.log10(150))/(Math.log10(20000)-Math.log10(150))*gw;
+  [200,500,1000,2000,5000,10000].forEach(f=>{ const x=fx(f); s += L(x,Y+34,x,base,{stroke:S.screenLine}) + T(x,base+16,f>=1000?(f/1000)+'k':f,{size:8,fill:S.screenDim,anchor:'middle'}); });
+  s += L(gx,base,gx+gw,base,{stroke:S.screenDim,op:.6});
+  for (let i=0;i<24;i++){ const f=220*(PLATE[i]+(BEAM[i]-PLATE[i])*0.37); if (f>20000) continue;
+    const ex=Math.sin(Math.PI*.27*(i+1))**2, li=Math.sin(Math.PI*.41*(i+1))**2, a=Math.pow(METAL[i]*ex*li,.35);
+    const x=fx(f), h=Math.max(2,a*160), odd=i%2===0, col=odd?S.reso:S.modal;
+    s += R(x-3,base-h,6,h,{fill:`url(#${odd?'fadeR':'fadeM'})`,r:1.5}) + `<g filter="url(#glow)" opacity=".6">${R(x-3,base-h,6,3,{fill:col})}</g>`;
+    s += L(x+5,base-h,x+5+(1-i/30)*16,base-h,{stroke:col,sw:1,op:.7});
+    if (ex>.5) s += C(x,base+5,1.8,{fill:S.master}); }
+  s += C(gx+6,Y+40,3,{fill:S.reso}) + T(gx+14,Y+43,'odd → L',{size:8.5,fill:S.screenDim}) + C(gx+68,Y+40,3,{fill:S.modal}) + T(gx+76,Y+43,'even → R',{size:8.5,fill:S.screenDim}) + C(gx+136,Y+40,2,{fill:S.master}) + T(gx+142,Y+43,'strongly excited',{size:8.5,fill:S.screenDim});
+  // body view inset
+  const bx=X+622, bw=196;
+  s += R(bx,Y+30,bw,206,{fill:S.screen2,stroke:S.screenLine,r:4});
+  s += T(bx+10,Y+46,'BODY · plate',{size:9,fill:S.screenText,w:700}) + T(bx+bw-10,Y+46,'→ beam',{size:9,fill:S.screenDim,anchor:'end'});
+  // isometric plate with nodal lines
+  const ox=bx+98, oy=Y+120;
+  const iso=(u,v)=>[ox+(u-v)*70, oy+(u+v)*34-34];
+  const q=[iso(0,0),iso(1,0),iso(1,1),iso(0,1)];
+  s += P(`M${q.map(p=>p.join(' ')).join(' L')} Z`,{stroke:A,sw:1.4,fill:A,op:.9,extra:'fill-opacity=".08"'});
+  for (let k=1;k<4;k++){ const a=iso(k/4,0),b=iso(k/4,1),c=iso(0,k/4),d=iso(1,k/4); s += L(a[0],a[1],b[0],b[1],{stroke:A,sw:.7,op:.35,dash:'2 3'}) + L(c[0],c[1],d[0],d[1],{stroke:A,sw:.7,op:.35,dash:'2 3'}); }
+  const sp=iso(.27,.5), lp=iso(.41,.72);
+  s += glow(C(sp[0],sp[1],5,{fill:S.master})) + T(sp[0]-8,sp[1]-8,'excite .27',{size:8,fill:S.master,anchor:'end'});
+  s += P(`M${lp[0]} ${lp[1]-6} l5 9 h-10 z`,{fill:S.reso,stroke:'none'}) + T(lp[0]+9,lp[1]+4,'listen .41',{size:8,fill:S.reso});
+  // material bar
+  const mats=['metal','wood','glass','damped','sustain'];
+  mats.forEach((m,i)=>{ const x=bx+10+i*36; s += R(x,Y+200,32,6,{fill:i===0?A:S.screenLine,r:2}) + T(x+16,Y+222,m,{size:7.5,fill:i===0?S.screenText:S.screenDim,anchor:'middle'}); });
+
+  // Row A: PITCH | BODY
+  const ay=Y+262;
+  s += module(X,ay,400,120,'PITCH','1',A,'key');
+  s += seg(X+14,ay+32,372,24,['Free','Scale','Scale All','MIDI','MIDI All'],1,A);
+  s += dropdown(X+14,ay+78,62,28,'ROOT','A',A) + dropdown(X+84,ay+78,140,28,'SCALE','Major',A);
+  s += T(X+232,ay+73,'FREQUENCY',{size:8.5,fill:S.ink2,w:600}) + readout(X+232,ay+78,154,28,'220.0','Hz','A3',A,15);
+  s += module(X+408,ay,422,120,'BODY','2',A,'body');
+  s += toggle(X+744,ay+1,80,'FREEZE',false,A);
+  s += knob(X+454,ay+66,46,0.37/7,'SHAPE','plate/beam',{accent:A,dot:A});
+  s += knob(X+546,ay+66,46,0,'MATERIAL','metal',{accent:A,dot:A});
+  s += knob(X+638,ay+66,46,0.52,'DECAY','1.00 s',{accent:A,dot:S.coral});
+  s += knob(X+730,ay+66,46,0.35,'BRIGHT','0.70',{accent:A,dot:S.yellow});
+  s += knob(X+800,ay+66,26,0.25,'','',{accent:A,dot:A}) + T(X+800,ay+94,'STRUCT',{size:8,anchor:'middle',w:600}) + T(X+800,ay+105,'0.25',{size:8.5,anchor:'middle',fill:S.ink2});
+
+  // Row B1: RESONANCE | POSITION
+  const by=Y+394;
+  s += module(X,by,330,118,'RESONANCE','3',A,'wave');
+  [['SPREAD',.5,'1.00'],['INHARM',0,'0.00'],['TENSION',0,'0.00']].forEach((k,i)=>s += knob(X+60+i*104,by+60,40,k[1],k[0],k[2],{accent:A,dot:A}));
+  s += module(X+338,by,492,118,'POSITION','4',A,'dot');
+  [['EXCITE',.27,'0.27',S.master],['LISTEN',.41,'0.41',S.reso],['ODD/EVEN',0,'0.00',A],['MODES',.71,'24',A],['DEC ENV',.3,'0.30',S.coral]].forEach((k,i)=>s += knob(X+386+i*98,by+60,40,k[1],k[0],k[2],{accent:A,dot:k[3]}));
+  // Row B2: INPUT | MIDI EXCITER
+  const cy=Y+520;
+  s += module(X,cy,410,112,'INPUT','5',A,'bars','drive → filter → body');
+  s += knob(X+40,cy+54,36,0,'DRIVE','0.00',{accent:A,dot:S.coral});
+  s += dropdown(X+78,cy+46,86,26,'TYPE','BP',A);
+  s += knob(X+196,cy+54,36,0.66,'CUTOFF','5.0 kHz',{accent:A,dot:A});
+  s += knob(X+250,cy+54,36,0,'SHELF','0 dB',{accent:A,dim:true});
+  s += screen(X+282,cy+30,118,72);
+  let rc=''; for (let t=0;t<=60;t++){ const u=t/60, v=Math.exp(-Math.pow((u-0.62)*5,2)); rc += (t?'L':'M')+(X+288+u*106).toFixed(1)+' '+(cy+94-v*52).toFixed(1); }
+  s += glow(P(rc,{stroke:A,sw:1.5}));
+  s += module(X+418,cy,412,112,'MIDI EXCITER','6',A,'spark','note-on → pulse / hammer');
+  s += toggle(X+430,cy+34,92,'EXCITER',true,A) + toggle(X+430,cy+62,92,'PITCH',false,A);
+  s += knob(X+562,cy+54,36,.4,'HAMMER','0.40',{accent:A,dot:S.master});
+  s += knob(X+620,cy+54,36,.5,'HARD','0.50',{accent:A,dot:S.master});
+  s += knob(X+678,cy+54,36,.2,'VEL→BR','0.20',{accent:A,dot:S.yellow});
+  s += screen(X+712,cy+30,108,72);
+  let hc=''; for (let t=0;t<=40;t++){ const u=t/40; hc += (t?'L':'M')+(X+718+u*96).toFixed(1)+' '+(cy+94-(u<.62?52*Math.pow(Math.sin(Math.PI*u/.62),1.3):0)).toFixed(1); }
+  s += glow(P(hc,{stroke:S.master,sw:1.5})) + T(X+716,cy+44,'F = K·x^1.3',{size:7.5,fill:S.screenDim});
+  return s;
+}
+
+// --------------------------------------------------------------------------- boards
+function board(engine,st){
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="720" viewBox="0 0 1080 720">${defs()}` +
+    R(0,0,1080,720,{fill:S.bg}) + R(0,50,1080,644,{fill:'url(#dots)'}) + header(engine) + (engine==='modal'?modal():resochord()) + master() + status(st) + '</svg>';
+}
+function kit(){
+  let s = `<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="720" viewBox="0 0 1080 720">${defs()}` + R(0,0,1080,720,{fill:S.bg}) + R(0,0,1080,720,{fill:'url(#dots)'});
+  s += module(16,16,520,230,'KNOBS · 84 / 70 / 46 / 40 / 28','K',S.reso,'dot');
+  s += knob(80,110,70,.62,'MACRO','62 %',{dot:S.reso,big:true}) + knob(180,116,46,.35,'PRIMARY','35 %',{dot:S.reso}) + knob(260,118,40,.8,'SECOND','80 %',{dot:S.coral}) + knob(330,118,40,.6,'BIPOLAR','+20 %',{bipolar:true,dot:S.yellow}) + knob(400,122,28,.5,'TRIM','',{dot:S.master}) + knob(470,118,40,.5,'OFF','—',{dim:true});
+  s += T(30,218,'value arc + handle dot · flat cap · coloured centre dot = MI-style group colour (coral excite, yellow depth, amber space/master)',{size:8.5,fill:S.ink2});
+  s += module(544,16,520,230,'SELECTORS · TOGGLES · READOUT','S',S.modal,'key');
+  s += seg(560,54,300,24,['Free','Scale','Chord','MIDI','All'],2,S.modal) + dropdown(560,108,180,28,'CHORD','Lydian 13th',S.modal);
+  s += toggle(880,54,90,'LINK',true,S.modal) + toggle(880,84,90,'LOOP',false,S.modal) + readout(760,108,180,40,'392.00','Hz','G4',S.modal);
+  s += R(560,180,180,4,{fill:S.track,r:2}) + R(560,180,90,4,{fill:S.modal,r:2}) + C(650,182,6,{fill:S.cap,stroke:S.capEdge,extra:'filter="url(#sh)"'}) + T(560,202,'fine slider',{size:8.5,fill:S.ink2});
+  s += module(16,256,520,220,'SCREENS','D',S.master,'wave');
+  s += screen(30,290,240,170);
+  let d=''; for (let t=0;t<=100;t++){ const u=t/100; d += (t?'L':'M')+(40+u*220).toFixed(1)+' '+(375-30*Math.sin(Math.PI*u)*Math.sin(Math.PI*4*u)).toFixed(1); }
+  s += glow(P(d,{stroke:S.reso,sw:1.6})) + T(40,306,'glow line · 24 px grid · dot texture',{size:8.5,fill:S.screenDim});
+  s += screen(282,290,240,170);
+  [.9,.5,.75,.3,.6,.2,.45,.15].forEach((a,i)=>{ const x=300+i*26, h=a*120; s += R(x,440-h,8,h,{fill:`url(#${i%2?'fadeM':'fadeR'})`,r:2}); });
+  s += T(292,306,'gradient bars · on-screen handles',{size:8.5,fill:S.screenDim}) + P(`M${446} 300 h12 l-6 7 z`,{fill:S.master,stroke:'none'}) + L(452,307,452,446,{stroke:S.master,dash:'3 4'});
+  s += module(544,256,520,220,'MI PALETTE · TEXTURES','P',S.coral,'bars');
+  ['bg','surface','surface2','line','ink','screen','reso','modal','master','coral','yellow','cap'].forEach((k,i)=>{ const x=560+(i%6)*82, y=292+Math.floor(i/6)*42;
+    s += R(x,y,22,22,{fill:S[k],stroke:S.line,r:4}) + T(x+28,y+15,k,{size:9,fill:S.ink2}); });
+  s += R(560,384,110,70,{fill:S.surface,stroke:S.line,r:4}) + R(560,384,110,70,{fill:'url(#dots)',r:4}) + T(615,468,'dot grid 8 px',{size:8.5,anchor:'middle',fill:S.ink2});
+  s += R(684,384,110,70,{fill:S.surface2,stroke:S.line,r:4}) + R(684,384,110,70,{fill:'url(#hatch)',r:4}) + T(739,468,'hatch 45° · 5 px',{size:8.5,anchor:'middle',fill:S.ink2});
+  s += R(808,384,110,70,{fill:S.surface,stroke:S.line,r:4}) + reg(824,400) + reg(902,438) + Object.keys(GLYPH).slice(0,4).map((g,i)=>GLYPH[g](826+i*22,424,S.ink)).join('') + T(863,468,'reg marks · glyphs',{size:8.5,anchor:'middle',fill:S.ink2});
+  s += module(16,486,1048,218,'INTERACTION','I',S.reso,'dot');
+  [['idle',''],['hover',''],['drag · shift fine',''],['double-click · type',''],['invalid',''],['disabled','']].forEach(([n],i)=>{ const cx=100+i*172;
+    if (i===1||i===2) s += C(cx,590,34,{fill:S.reso,op:i===2?.16:.08});
+    s += knob(cx,590,46,.62,'FEEDBACK',i>=3?'':'62 %',{dot:S.reso,dim:i===5});
+    if (i===2) s += R(cx-26,540,52,18,{fill:S.screen,r:9}) + T(cx,553,'61.8 %',{size:9.5,fill:S.screenText,anchor:'middle'});
+    if (i===3) s += R(cx-34,626,68,20,{fill:S.screen,stroke:S.reso,r:3}) + T(cx,640,'0.62|',{size:10,fill:S.screenText,anchor:'middle'});
+    if (i===4) s += R(cx-40,626,80,20,{fill:S.screen,stroke:S.coral,r:3}) + T(cx,640,'invalid · esc',{size:9,fill:S.coral,anchor:'middle'});
+    s += T(cx,684,n,{size:9.5,anchor:'middle',w:600}); });
+  return s + '</svg>';
+}
+function render(){
+  document.getElementById('f-reso').innerHTML = board('reso',['FEEDBACK · STRING 3','Loop gain as a pitch-independent decay time. Linked to string 1 while LINK is on.']);
+  document.getElementById('f-modal').innerHTML = board('modal',['EXCITATION POSITION','Where the body is struck: sin²(π·pos·n) weights each mode. Drag ● on the body view.']);
+  document.getElementById('f-kit').innerHTML = kit();
+}
+document.getElementById('skinbar').addEventListener('click', e=>{ const b=e.target.closest('button'); if(!b) return; S=SKINS[b.dataset.skin];
+  document.querySelectorAll('#skinbar button').forEach(x=>x.classList.toggle('on',x===b)); render(); });
+const qp = new URLSearchParams(location.search);
+if (qp.get('skin') && SKINS[qp.get('skin')]) S = SKINS[qp.get('skin')];
+render();
+if (qp.get('board')){ const f=document.getElementById('f-'+qp.get('board')); document.body.innerHTML=''; document.body.appendChild(f); f.style.boxShadow='none'; }
+</script>
+</body>
+</html>

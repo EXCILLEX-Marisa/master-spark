@@ -1,0 +1,599 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>MASTER SPARK — UI redesign mockups</title>
+<style>
+@font-face { font-family: "Inter MS"; src: url("../../../Resources/fonts/Inter-Medium.ttf"); font-weight: 500; }
+:root { color-scheme: dark; }
+body { margin: 0; background: #0b0d0e; color: #cfd6d8; font: 13px/1.5 "Inter MS", "Segoe UI", sans-serif; }
+header.doc { max-width: 1120px; margin: 0 auto; padding: 28px 20px 8px; }
+header.doc h1 { font-size: 22px; margin: 0 0 4px; color: #fff; font-weight: 500; }
+header.doc p { margin: 2px 0; color: #8d999e; }
+.bar { display: flex; gap: 8px; margin: 14px 0 0; flex-wrap: wrap; }
+.bar button { background: #1b2023; color: #cfd6d8; border: 1px solid #343d42; border-radius: 4px; padding: 6px 12px; font: inherit; cursor: pointer; }
+.bar button.on { border-color: #8ed8ca; color: #fff; }
+section.board { max-width: 1120px; margin: 26px auto; padding: 0 20px; }
+section.board h2 { font-size: 15px; font-weight: 500; color: #fff; margin: 0 0 4px; }
+section.board .note { color: #8d999e; margin: 0 0 10px; max-width: 1000px; }
+.frame { width: 1080px; height: 720px; box-shadow: 0 20px 60px rgba(0,0,0,.6); border-radius: 6px; overflow: hidden; }
+svg text { font-family: "Inter MS", "Segoe UI", sans-serif; font-weight: 500; }
+.spec { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 10px; margin-top: 12px; }
+.spec div { background: #14181a; border: 1px solid #262d31; border-radius: 4px; padding: 10px 12px; color: #a9b4b8; }
+.spec b { color: #fff; font-weight: 500; display: block; margin-bottom: 3px; }
+</style>
+</head>
+<body>
+<header class="doc">
+  <h1>MASTER SPARK — 界面重设计 · Mutable Instruments × Arturia</h1>
+  <p>固定 1080 × 720 逻辑像素（保持现有尺寸合同，缩放 75–150% 由 DPI/scale 处理）。所有坐标即 Visage 布局规格。</p>
+  <p>Graphite（Arturia 式深色机箱）与 Porcelain（MI 式铝面板）两个皮肤共享同一套 token；Resochord = 海玻璃青，ModalSynth = 丁香紫，Master = 琥珀。</p>
+  <div class="bar" id="skinbar">
+    <button data-skin="graphite" class="on">Graphite / Sea Glass</button>
+    <button data-skin="porcelain">Porcelain / Aluminium</button>
+  </div>
+</header>
+
+<section class="board">
+  <h2>01 · 插件整体 — Shell、Master 模块与组件系统</h2>
+  <p class="note">顶栏（品牌 · 预设浏览器 · 文件与设置）／引擎模块切换与信号流（显示引擎休眠）／页面区 1056×504／Master 模块（Blend 交叉推子、Dry/Wet、Output + 电平表、Limiter、Bypass）／Arturia 式状态栏显示当前悬停参数说明（替代 tooltip 弹窗，tooltip 文本仍保留）。</p>
+  <div class="frame" id="f-shell"></div>
+  <div class="spec">
+    <div><b>Header 0–44</b>Logo 20,10 · 预设浏览器 360–720（◀ ▶ 前后切换，点击打开分类列表，读取 manifest.json 的 category/purpose）· Load/Save/Clear/⚙ 右对齐。</div>
+    <div><b>Engine row 52–88</b>两个模块 tab（带编号徽章与引擎色）＋信号流 IN → R/M → BLEND → MIX → OUT；Blend 端点处休眠引擎显示 “SLEEP”。</div>
+    <div><b>Master 608–694</b>Blend 推子 500 宽、数值“62% R / 38% M”；Mix、Output 中号旋钮；Output 立体声峰值表（需新增 atomic 电平）；Limiter 带 GR 指示。</div>
+    <div><b>Status 700–720</b>左：悬停参数名 + 说明（现有 tooltip 文本）；右：MIDI 音符、采样率、CPU。</div>
+  </div>
+</section>
+
+<section class="board">
+  <h2>02 · Resochord — 竖琴式六弦条 + 选中弦检查器 + 模型形变</h2>
+  <p class="note">Pitch 条与 ModalSynth 对齐（模式 LED 分段、单八度根音键盘同时标出音阶与 6 弦音、Scale/Chord 共享下拉、String detune、Comb Link / String Loop LED）。中部每条弦是一根按 Hz 与 Level 绘制的振动弦线 + 推子；横贯的虚线 = Pickup position。下排四个模块：MODEL（大旋钮 + 三站形变轨道，预览 Harmonic / Negative 奇次 / Dispersion 拉伸谱线）、EXCITE、TONE、SPACE。</p>
+  <div class="frame" id="f-reso"></div>
+</section>
+
+<section class="board">
+  <h2>03 · ModalSynth — 模态谱 + 形状/材质 + 一页呈现全部 Sound 与 MIDI Exciter</h2>
+  <p class="note">模态谱按真实公式由参数计算：Plate 比率 × Metal 幅度 × sin²(π·excite·(i+1)) × sin²(π·listen·(i+1))，奇/偶模态按 Odd/Even stereo 着色 L/R，柱顶短线表示 T60。右侧 8 种 Shape 字形与 5 种 Material 芯片（连续形变时两端高亮）。下方两排：RESONANCE / POSITION，MIDI EXCITER / INPUT（滤波器类型 LED + 响应曲线）。旧版 Strings / Grid 子模式仅在旧工程回读时出现 “LEGACY” 徽章并切换下排内容。</p>
+  <div class="frame" id="f-modal"></div>
+</section>
+
+<section class="board">
+  <h2>04 · 组件规格</h2>
+  <div class="frame" id="f-kit"></div>
+</section>
+
+<script>
+// ---------------------------------------------------------------------------
+// Design tokens (mirror these 1:1 into visage::Palette via VISAGE_THEME_COLOR)
+// ---------------------------------------------------------------------------
+const SKINS = {
+  graphite: {
+    chassis:'#101315', panel:'#191e21', panel2:'#20262a', raised:'#2a3237', line:'#323b40', lineSoft:'#262d31',
+    text:'#e9eded', muted:'#8e9a9f', faint:'#5d686d',
+    reso:'#8ed8ca', modal:'#cab9eb', master:'#f2b46a', warn:'#f0a39a', led:'#ff6b57',
+    capTop:'#454e54', capBot:'#262c30', capRim:'#141819', ind:'#f3f6f6', shadow:'rgba(0,0,0,.55)',
+    keyW:'#2b3237', keyB:'#14181a', screen:'#0d1113', screenLine:'#1d2427'
+  },
+  porcelain: {
+    chassis:'#cfcdc6', panel:'#eeede8', panel2:'#e4e3dd', raised:'#f8f7f3', line:'#b4b2aa', lineSoft:'#d3d1ca',
+    text:'#1d2121', muted:'#626866', faint:'#9a9e9a',
+    reso:'#23766a', modal:'#6c5399', master:'#b8691f', warn:'#a33c32', led:'#e2412f',
+    capTop:'#ffffff', capBot:'#d9d8d2', capRim:'#9c9a92', ind:'#1d2121', shadow:'rgba(60,55,40,.28)',
+    keyW:'#fbfaf7', keyB:'#2a2d2d', screen:'#20262a', screenLine:'#2f383d'
+  }
+};
+let S = SKINS.graphite;
+
+// ---------------------------------------------------------------------------
+// SVG helpers
+// ---------------------------------------------------------------------------
+const esc = s => String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;');
+const T = (x,y,s,{size=11,fill=S.muted,anchor='start',weight=500,op=1}={}) =>
+  `<text x="${x}" y="${y}" font-size="${size}" fill="${fill}" text-anchor="${anchor}" opacity="${op}">${esc(s)}</text>`;
+const R = (x,y,w,h,{fill='none',stroke='none',r=0,sw=1,op=1,extra=''}={}) =>
+  `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" fill="${fill}" stroke="${stroke}" stroke-width="${sw}" opacity="${op}" ${extra}/>`;
+const L = (x1,y1,x2,y2,{stroke=S.line,sw=1,dash='',op=1,cap='round'}={}) =>
+  `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${stroke}" stroke-width="${sw}" stroke-dasharray="${dash}" opacity="${op}" stroke-linecap="${cap}"/>`;
+const C = (cx,cy,r,{fill='none',stroke='none',sw=1,op=1,extra=''}={}) =>
+  `<circle cx="${cx}" cy="${cy}" r="${r}" fill="${fill}" stroke="${stroke}" stroke-width="${sw}" opacity="${op}" ${extra}/>`;
+const polar = (cx,cy,r,deg) => { const a = deg*Math.PI/180; return [cx + r*Math.sin(a), cy - r*Math.cos(a)]; };
+function arc(cx,cy,r,a0,a1){
+  const [x0,y0] = polar(cx,cy,r,a0), [x1,y1] = polar(cx,cy,r,a1);
+  const large = Math.abs(a1-a0) > 180 ? 1 : 0, sweep = a1 > a0 ? 1 : 0;
+  return `M${x0.toFixed(2)} ${y0.toFixed(2)} A${r} ${r} 0 ${large} ${sweep} ${x1.toFixed(2)} ${y1.toFixed(2)}`;
+}
+
+function defs(){
+  return `<defs>
+    <radialGradient id="cap" cx="40%" cy="32%" r="75%"><stop offset="0" stop-color="${S.capTop}"/><stop offset="1" stop-color="${S.capBot}"/></radialGradient>
+    <linearGradient id="fcap" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${S.capTop}"/><stop offset="1" stop-color="${S.capBot}"/></linearGradient>
+    <filter id="sh" x="-30%" y="-30%" width="160%" height="170%"><feDropShadow dx="0" dy="1.5" stdDeviation="1.6" flood-color="${S.shadow}"/></filter>
+    <filter id="glow" x="-100%" y="-100%" width="300%" height="300%"><feGaussianBlur stdDeviation="2.2"/></filter>
+    <linearGradient id="specR" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="${S.modal}" stop-opacity=".25"/><stop offset="1" stop-color="${S.modal}"/></linearGradient>
+    <linearGradient id="specL" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="${S.reso}" stop-opacity=".2"/><stop offset="1" stop-color="${S.reso}" stop-opacity=".9"/></linearGradient>
+  </defs>`;
+}
+
+// Module panel with MI-style numbered badge and caps title (no letter-spacing: Visage has none, issue #87)
+function panel(x,y,w,h,title,{n=null,accent=S.muted,right='',fill=S.panel}={}){
+  let s = R(x,y,w,h,{fill,stroke:S.lineSoft,r:6});
+  if (title){
+    let tx = x+12;
+    if (n!==null){ s += C(x+19,y+15,7.5,{stroke:accent,sw:1.2}) + T(x+19,y+18.5,n,{size:9.5,fill:accent,anchor:'middle'}); tx = x+32; }
+    s += T(tx,y+19,title,{size:10.5,fill:S.text});
+    if (right) s += T(x+w-12,y+19,right,{size:10,fill:S.faint,anchor:'end'});
+  }
+  return s;
+}
+
+// Knob: MI cap + Arturia value ring. size: L=64 M=46 S=34
+function knob(cx,cy,d,v,label,valueText,{accent=S.reso,bipolar=false,dim=false,linked=false}={}){
+  const r = d/2, rw = d>=60?4:3, a = -135 + 270*v, op = dim?0.38:1;
+  let s = `<g opacity="${op}">`;
+  s += `<path d="${arc(cx,cy,r,-135,135)}" stroke="${S.line}" stroke-width="${rw}" fill="none" stroke-linecap="round"/>`;
+  const from = bipolar ? 0 : -135;
+  if (Math.abs(a-from) > 0.5) s += `<path d="${arc(cx,cy,r,Math.min(from,a),Math.max(from,a))}" stroke="${accent}" stroke-width="${rw}" fill="none" stroke-linecap="round"/>`;
+  if (bipolar) s += L(cx,cy-r-4,cx,cy-r+1,{stroke:S.faint,sw:1});
+  s += C(cx,cy,r*0.74,{fill:'url(#cap)',stroke:S.capRim,sw:0.8,extra:'filter="url(#sh)"'});
+  const [x0,y0] = polar(cx,cy,r*0.18,a), [x1,y1] = polar(cx,cy,r*0.64,a);
+  s += L(x0,y0,x1,y1,{stroke:S.ind,sw:d>=60?2.6:2});
+  if (label) s += T(cx,cy+r+15,label,{size:d>=60?11.5:10.5,fill:S.text,anchor:'middle'});
+  if (valueText) s += T(cx,cy+r+28,valueText,{size:10,fill:S.muted,anchor:'middle'});
+  if (linked) s += T(cx+r*0.9,cy-r*0.75,'⛓',{size:9,fill:S.faint,anchor:'middle'});
+  return s + '</g>';
+}
+
+function fader(x,y,h,v,{accent=S.reso,w=22,dim=false}={}){
+  const cx = x + w/2, capY = y + h - v*h;
+  let s = `<g opacity="${dim?0.38:1}">`;
+  for (let i=0;i<=10;i++){ const ty = y + i*h/10; s += L(cx-10,ty,cx-6,ty,{stroke:S.faint,sw:1,op:i%5?0.5:1}); }
+  s += R(cx-2,y,4,h,{fill:S.screen,r:2});
+  s += R(cx-2,capY,4,y+h-capY,{fill:accent,r:2});
+  s += R(cx-w/2,capY-7,w,14,{fill:'url(#fcap)',stroke:S.capRim,sw:0.8,r:3,extra:'filter="url(#sh)"'});
+  s += L(cx-w/2+3,capY,cx+w/2-3,capY,{stroke:S.ind,sw:1.4});
+  return s + '</g>';
+}
+
+function hslider(x,y,w,v,{accent=S.reso,bipolar=false}={}){
+  const vx = x + v*w, zx = bipolar ? x + w/2 : x;
+  let s = R(x,y-1.5,w,3,{fill:S.screen,r:1.5});
+  s += R(Math.min(zx,vx),y-1.5,Math.abs(vx-zx),3,{fill:accent,r:1.5});
+  if (bipolar) s += L(zx,y-6,zx,y+6,{stroke:S.faint});
+  s += R(vx-5,y-8,10,16,{fill:'url(#fcap)',stroke:S.capRim,sw:0.8,r:2.5,extra:'filter="url(#sh)"'});
+  return s;
+}
+
+function led(cx,cy,on,{accent=S.reso,r=3.6}={}){
+  return (on ? C(cx,cy,r+2.5,{fill:accent,op:.45,extra:'filter="url(#glow)"'}) : '') +
+    C(cx,cy,r,{fill:on?accent:S.screen,stroke:on?accent:S.line,sw:0.8});
+}
+
+function ledButton(x,y,w,h,label,on,{accent=S.reso,dim=false,sub=''}={}){
+  let s = `<g opacity="${dim?0.4:1}">` + R(x,y,w,h,{fill:on?S.raised:S.panel2,stroke:on?accent:S.lineSoft,r:4,sw:on?1:1});
+  s += led(x+13,y+h/2,on,{accent});
+  s += T(x+25,y+h/2+4,label,{size:11,fill:on?S.text:S.muted});
+  if (sub) s += T(x+w-9,y+h/2+4,sub,{size:9.5,fill:S.faint,anchor:'end'});
+  return s + '</g>';
+}
+
+function seg(x,y,w,h,items,active,{accent=S.reso,label=''}={}){
+  const cw = w/items.length; let s = '';
+  if (label) s += T(x,y-7,label,{size:10,fill:S.muted});
+  s += R(x,y,w,h,{fill:S.panel2,stroke:S.lineSoft,r:4});
+  items.forEach((it,i)=>{
+    const on = i===active, cx = x+i*cw;
+    if (on) s += R(cx+2,y+2,cw-4,h-4,{fill:S.raised,stroke:accent,sw:0.8,r:3});
+    if (i>0 && !on && i-1!==active) s += L(cx,y+7,cx,y+h-7,{stroke:S.lineSoft});
+    s += led(cx+cw/2,y+9,on,{accent,r:2.4});
+    s += T(cx+cw/2,y+h-8,it,{size:10.5,fill:on?S.text:S.muted,anchor:'middle'});
+  });
+  return s;
+}
+
+function dropdown(x,y,w,h,label,value,{accent=S.reso,hint=''}={}){
+  let s = T(x,y-7,label,{size:10,fill:S.muted});
+  s += R(x,y,w,h,{fill:S.panel2,stroke:S.lineSoft,r:4});
+  s += T(x+11,y+h/2+4.5,value,{size:12,fill:S.text});
+  if (hint) s += T(x+w-28,y+h/2+4,hint,{size:9.5,fill:S.faint,anchor:'end'});
+  s += `<path d="M${x+w-18} ${y+h/2-2} l4 4 l4 -4" stroke="${accent}" stroke-width="1.5" fill="none"/>`;
+  return s;
+}
+
+// One-octave root keyboard: root filled, scale degrees as dots, string notes as small numbers
+function rootKeys(x,y,w,h,root,scale,marks,{accent=S.reso}={}){
+  const whites=[0,2,4,5,7,9,11], blacks={1:0,3:1,6:3,8:4,10:5};
+  const kw = w/7; let s = T(x,y-7,'Root',{size:10,fill:S.muted});
+  const dot = (pc,kx,ky,isBlack) => {
+    let o='';
+    if (pc===root) o += R(kx+2, ky+(isBlack?h*0.6-14:h-16), (isBlack?kw*0.62:kw)-4, 12,{fill:accent,r:2,op:.9});
+    else if (scale.includes(pc)) o += C(kx+(isBlack?kw*0.31:kw/2), ky+(isBlack?h*0.6-8:h-10),2.2,{fill:accent,op:.85});
+    if (marks[pc]) o += T(kx+(isBlack?kw*0.31:kw/2), ky+(isBlack?12:h*0.6+12), marks[pc],{size:8.5,fill:isBlack?'#cfd6d8':S.muted,anchor:'middle'});
+    return o;
+  };
+  whites.forEach((pc,i)=>{ const kx=x+i*kw; s += R(kx,y,kw-1,h,{fill:S.keyW,stroke:S.lineSoft,r:2}) + dot(pc,kx,y,false); });
+  Object.entries(blacks).forEach(([pc,i])=>{ const kx=x+(i+1)*kw-kw*0.31; s += R(kx,y,kw*0.62,h*0.6,{fill:S.keyB,r:2}) + dot(+pc,kx,y,true); });
+  return s;
+}
+
+// ---------------------------------------------------------------------------
+// Shell (header, engine row, master, status) — shared by every board
+// ---------------------------------------------------------------------------
+function shell(active, pageSvg, status){
+  const acc = active==='modal' ? S.modal : S.reso;
+  let s = `<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="720" viewBox="0 0 1080 720">${defs()}`;
+  s += R(0,0,1080,720,{fill:S.chassis});
+  // header
+  s += R(0,0,1080,44,{fill:S.panel});
+  s += L(0,44,1080,44,{stroke:S.lineSoft});
+  // spark logo: ring + 8 rays
+  s += C(30,22,7,{stroke:S.master,sw:1.8});
+  for (let i=0;i<8;i++){ const [a,b]=polar(30,22,10,i*45), [c,d]=polar(30,22,i%2?12.5:14.5,i*45); s += L(a,b,c,d,{stroke:S.master,sw:1.4}); }
+  s += T(52,27,'MASTER SPARK',{size:16,fill:S.text});
+  s += T(178,27,'EXCILLEX · 0.6.24',{size:10,fill:S.faint});
+  // preset browser
+  s += R(360,8,360,28,{fill:S.screen,stroke:S.screenLine,r:4});
+  s += `<path d="M376 22 l6 -5 v10 z" fill="${S.muted}"/><path d="M704 22 l-6 -5 v10 z" fill="${S.muted}"/>`;
+  s += L(392,13,392,31,{stroke:S.screenLine}) + L(688,13,688,31,{stroke:S.screenLine});
+  s += T(406,26.5,'Glass Halo',{size:13,fill:'#eef2f2'});
+  s += T(674,26.5,'Factory · Pad',{size:10,fill:'#77858b',anchor:'end'});
+  // file buttons
+  [['Load',740],['Save',796],['Clear',852]].forEach(([t,x])=>{ s += R(x,9,50,26,{fill:S.panel2,stroke:S.lineSoft,r:4}) + T(x+25,26,t,{size:11,fill:S.text,anchor:'middle'}); });
+  s += R(910,9,26,26,{fill:S.panel2,stroke:S.lineSoft,r:4});
+  s += C(923,22,5,{stroke:S.muted,sw:1.6}) + C(923,22,1.6,{fill:S.muted});
+  s += R(944,9,124,26,{fill:S.panel2,stroke:S.lineSoft,r:4}) + T(956,26,'Skin · Scale 100%',{size:10.5,fill:S.muted});
+
+  // engine row
+  const tab = (x,n,name,sub,on,accent) => {
+    let o = R(x,52,214,36,{fill:on?S.panel:S.chassis,stroke:on?accent:S.lineSoft,r:5});
+    if (on) o += R(x+1,52,212,3,{fill:accent,r:1.5});
+    o += C(x+20,70,9,{stroke:accent,sw:1.4}) + T(x+20,74,n,{size:10.5,fill:accent,anchor:'middle'});
+    o += T(x+38,68,name,{size:12.5,fill:on?S.text:S.muted}) + T(x+38,81,sub,{size:9.5,fill:S.faint});
+    return o;
+  };
+  s += tab(12,'I','RESOCHORD','String / comb resonator',active!=='modal',S.reso);
+  s += tab(234,'II','MODALSYNTH','Modal body resonator',active==='modal',S.modal);
+  // signal flow
+  const fy = 70; let fx = 520;
+  s += T(fx,fy+4,'IN',{size:10,fill:S.muted});
+  s += L(fx+18,fy,fx+40,fy,{stroke:S.line}) + L(fx+40,fy-9,fx+40,fy+9,{stroke:S.line});
+  s += L(fx+40,fy-9,fx+58,fy-9,{stroke:S.line}) + L(fx+40,fy+9,fx+58,fy+9,{stroke:S.line});
+  s += R(fx+58,fy-16,80,14,{fill:S.panel2,stroke:S.reso,sw:0.8,r:3}) + T(fx+98,fy-6,'R · active',{size:9,fill:S.reso,anchor:'middle'});
+  s += R(fx+58,fy+2,80,14,{fill:S.panel2,stroke:S.modal,sw:0.8,r:3}) + T(fx+98,fy+12,'M · active',{size:9,fill:S.modal,anchor:'middle'});
+  s += L(fx+138,fy-9,fx+160,fy-9,{stroke:S.line}) + L(fx+138,fy+9,fx+160,fy+9,{stroke:S.line}) + L(fx+160,fy-9,fx+160,fy+9,{stroke:S.line});
+  s += L(fx+160,fy,fx+176,fy,{stroke:S.line});
+  [['BLEND R38·M62',176,74],['MIX 50%',258,58],['OUT 0.0 dB',324,72]].forEach(([t,x,w],i)=>{
+    s += R(fx+x,fy-8,w,16,{fill:S.panel2,stroke:S.master,sw:0.8,r:3,op:1}) + T(fx+x+w/2,fy+3.5,t,{size:9,fill:S.master,anchor:'middle'});
+    if (i<2) s += L(fx+x+w,fy,fx+x+w+8,fy,{stroke:S.line});
+  });
+  s += T(fx+404,fy+4,'OUT',{size:10,fill:S.muted});
+
+  // page
+  s += `<g transform="translate(12,96)">${pageSvg}</g>`;
+
+  // master module
+  s += panel(12,608,1056,86,'MASTER',{n:'∑',accent:S.master});
+  s += T(28,646,'Resochord',{size:10,fill:S.reso}) + T(508,646,'ModalSynth',{size:10,fill:S.modal,anchor:'end'});
+  // blend crossfader
+  s += R(28,656,480,6,{fill:S.screen,r:3});
+  s += `<defs><linearGradient id="bl" x1="0" x2="1"><stop offset="0" stop-color="${S.reso}"/><stop offset="1" stop-color="${S.modal}"/></linearGradient></defs>`;
+  s += R(28,656,480,6,{fill:'url(#bl)',r:3,op:.85});
+  for (let i=0;i<=20;i++) s += L(28+i*24,668,28+i*24,i%5?671:674,{stroke:S.faint});
+  s += R(28+0.62*480-12,649,24,20,{fill:'url(#fcap)',stroke:S.capRim,r:3,extra:'filter="url(#sh)"'}) + L(28+0.62*480,652,28+0.62*480,666,{stroke:S.ind,sw:1.6});
+  s += T(268,688,'Blend  ·  38% R / 62% M',{size:11,fill:S.text,anchor:'middle'});
+  s += knob(566,650,40,0.5,'','',{accent:S.master}) + T(566,688,'Dry/Wet 50%',{size:10.5,fill:S.text,anchor:'middle'});
+  s += knob(652,650,40,0.667,'','',{accent:S.master,bipolar:true}) + T(652,688,'Output 0.0 dB',{size:10.5,fill:S.text,anchor:'middle'});
+  // meter
+  for (let ch=0;ch<2;ch++){ const mx=710+ch*9; s += R(mx,622,5,64,{fill:S.screen,r:2}); const lv = ch?0.58:0.64; s += R(mx,622+64*(1-lv),5,64*lv,{fill:S.reso,r:2,op:.9}); s += R(mx,622+64*(1-lv)-2,5,2,{fill:S.master}); }
+  s += T(745,640,'−6.1',{size:9.5,fill:S.muted}) + T(745,654,'dBFS',{size:9,fill:S.faint});
+  s += ledButton(808,628,120,26,'Limiter',true,{accent:S.master,sub:'GR 0.8'});
+  s += ledButton(808,660,120,26,'Bypass',false,{accent:S.led});
+  s += T(944,640,'MIDI',{size:10,fill:S.muted}) + led(984,636,true,{accent:S.master,r:3}) + T(994,640,'C4 · vel 96',{size:10,fill:S.text});
+  s += T(944,660,'Engines',{size:10,fill:S.muted}) + T(994,660,'R + M active',{size:10,fill:S.text});
+  s += T(944,680,'CPU',{size:10,fill:S.muted}) + T(994,680,'3.4 %',{size:10,fill:S.text});
+
+  // status bar
+  s += R(0,700,1080,20,{fill:S.panel}) + L(0,700,1080,700,{stroke:S.lineSoft});
+  s += T(14,714,status[0],{size:10.5,fill:acc}) + T(14+status[0].length*6.2+10,714,status[1],{size:10.5,fill:S.muted});
+  s += T(1066,714,'48 kHz · 0 samples latency · double-click a value to type',{size:10,fill:S.faint,anchor:'end'});
+  return s + '</svg>';
+}
+
+// ---------------------------------------------------------------------------
+// Resochord page (local coords 1056×504)
+// ---------------------------------------------------------------------------
+const NOTE = ['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
+function pitchRow(accent, modes, modeActive, scaleLabel, scaleValue, extra, marks){
+  let s = panel(0,0,1056,72,'PITCH',{n:'1',accent});
+  s += seg(16,32,330,32,modes,modeActive,{accent,label:''});
+  s += rootKeys(368,28,196,38,0,[0,2,4,5,7,9,11],marks,{accent});
+  s += dropdown(586,32,190,32,scaleLabel,scaleValue,{accent,hint:'⇅'});
+  return s + extra;
+}
+
+function resochordPage(){
+  const A = S.reso;
+  const strings = [
+    {n:'C4',hz:261.6,on:1,lv:.86},{n:'E4',hz:329.6,on:1,lv:.72},{n:'G4',hz:392.0,on:1,lv:.80},
+    {n:'B4',hz:493.9,on:1,lv:.55},{n:'D5',hz:587.3,on:0,lv:.60},{n:'F5',hz:698.5,on:0,lv:.48}];
+  const sel = 2;
+  let s = pitchRow(A,['Free','Scale','Chord','MIDI','MIDI All'],2,'Chord','Major 7 · Lydian 13th', '', {0:'1',4:'2',7:'3',11:'4',2:'5',5:'6'});
+  s += knob(822,40,34,0.32,'','',{accent:A}) + T(846,38,'String detune',{size:10,fill:S.muted}) + T(846,52,'32 %',{size:11,fill:S.text});
+  s += ledButton(930,10,112,24,'Comb Link',true,{accent:A});
+  s += ledButton(930,40,112,24,'String Loop',true,{accent:A});
+
+  // strings panel
+  s += panel(0,80,712,264,'STRINGS',{n:'2',accent:A,right:'Pickup position ── 0.18   ·   click a string to inspect'});
+  const top = 112, bottom = 334, pickupY = top + 70 + (1-0.18)*0 ; // pickup line drawn later
+  strings.forEach((st,i)=>{
+    const x = 10 + i*117, w = 110, isSel = i===sel;
+    s += R(x,top-2,w,bottom-top+2,{fill:isSel?S.raised:S.panel2,stroke:isSel?A:S.lineSoft,r:5,sw:isSel?1.2:1});
+    if (isSel) s += R(x+1,top-2,w-2,3,{fill:A,r:1.5});
+    s += T(x+10,top+18,`${i+1}`,{size:11,fill:isSel?A:S.faint});
+    s += T(x+26,top+18,st.n,{size:15,fill:st.on?S.text:S.faint});
+    s += T(x+w-10,top+18,st.hz.toFixed(1)+' Hz',{size:9.5,fill:S.muted,anchor:'end'});
+    s += led(x+w-14,top+36,!!st.on,{accent:A,r:3.4}) + T(x+w-24,top+39.5,st.on?'On':'Off',{size:9.5,fill:S.muted,anchor:'end'});
+    // vibrating string: vertical line, standing wave whose half-wave count scales with log(Hz)
+    const sx = x+30, sy0 = top+50, sy1 = bottom-14, len = sy1-sy0;
+    s += C(sx,sy0,2.4,{fill:S.faint}) + C(sx,sy1,2.4,{fill:S.faint});
+    const k = 1 + Math.round(Math.log2(st.hz/200)*2), amp = st.on ? 3 + st.lv*6 : 0;
+    for (let g=0; g<3; g++){
+      let d = `M${sx} ${sy0}`;
+      for (let t=0;t<=60;t++){ const yy = sy0 + len*t/60, env = Math.sin(Math.PI*t/60), ph = [1,-0.55,0.25][g];
+        d += ` L${(sx + ph*amp*env*Math.sin(Math.PI*k*t/60)).toFixed(2)} ${yy.toFixed(2)}`; }
+      s += `<path d="${d}" stroke="${st.on?A:S.faint}" stroke-width="${g?1:1.6}" fill="none" opacity="${st.on?(g?0.35:0.95):0.5}"/>`;
+    }
+    // detune tick
+    const det = [0,-0.618,-0.236,0.855,0.473,-0.91][i]*0.32;
+    s += L(sx-9,sy0+len/2,sx-5,sy0+len/2,{stroke:S.faint}) ;
+    s += T(sx-12, sy1+10, (det>=0?'+':'')+(det*100).toFixed(0)+' ct',{size:8.5,fill:S.faint});
+    // level fader
+    s += fader(x+60,sy0+4,len-12,st.lv,{accent:A,dim:!st.on});
+    s += T(x+86,sy1+10,Math.round(st.lv*100)+'%',{size:9.5,fill:S.muted,anchor:'middle'});
+  });
+  // pickup line across the string bank
+  const py = 162 + 0.18*150;
+  s += L(14,py,706,py,{stroke:S.master,dash:'3 4',sw:1,op:.8}) + T(700,py-4,'pickup',{size:9,fill:S.master,anchor:'end'});
+
+  // inspector
+  s += panel(720,80,336,264,'STRING 3  ·  G4',{n:'3',accent:A,right:'T60 ≈ 3.4 s'});
+  s += T(736,128,'Frequency',{size:10,fill:S.muted});
+  s += R(736,134,304,40,{fill:S.screen,stroke:S.screenLine,r:4});
+  s += T(750,161,'392.00',{size:22,fill:'#eef2f2'}) + T(830,161,'Hz',{size:12,fill:'#77858b'});
+  s += T(1026,161,'G4  +0 ct',{size:11,fill:A,anchor:'end'});
+  s += hslider(736,188,304,0.47,{accent:A});
+  s += knob(800,240,58,0.80,'Feedback','80 %',{accent:A});
+  s += knob(976,240,58,0.62,'Damping','8.00 kHz',{accent:A});
+  s += T(888,236,'linked to',{size:9.5,fill:S.faint,anchor:'middle'}) + T(888,249,'String 1',{size:9.5,fill:S.faint,anchor:'middle'});
+  s += T(736,322,'Detune',{size:10,fill:S.muted}) + T(1040,322,'−4.2 ct',{size:10.5,fill:S.text,anchor:'end'});
+  s += hslider(790,318,190,0.49,{accent:A,bipolar:true});
+
+  // lower modules
+  const ky = 418;
+  // MODEL
+  s += panel(0,352,300,152,'MODEL',{n:'4',accent:A,right:'Harmonic / Negative 0.40'});
+  s += knob(58,ky+2,64,0.2,'String model','',{accent:A});
+  const rx = 116, rw = 168, ry = 384;
+  const minis = [[1,2,3,4,5,6,7,8],[1,3,5,7],[1,2.3,3.9,5.8,8.1]];
+  ['Harmonic','Negative','Dispersion'].forEach((nm,i)=>{
+    const bx = rx + i*(rw/3+2), on = i<2;
+    s += R(bx,ry,rw/3-4,48,{fill:S.screen,stroke:i===0?A:S.screenLine,r:3,op:1});
+    minis[i].forEach(r0=>{ const lx = bx+4 + (Math.log2(r0)/3.2)*(rw/3-12); s += L(lx,ry+42,lx,ry+42-30/Math.sqrt(r0),{stroke:A,sw:1.4,op:on?1:.45}); });
+    s += T(bx+(rw/3-4)/2,ry+62,nm,{size:9.5,fill:i<2?S.text:S.muted,anchor:'middle'});
+  });
+  s += R(rx,ry+74,rw-4,4,{fill:S.screen,r:2}) + R(rx,ry+74,(rw-4)*0.2,4,{fill:A,r:2});
+  s += C(rx+(rw-4)*0.2,ry+76,5,{fill:'url(#fcap)',stroke:S.capRim});
+  s += T(rx,ry+98,'0',{size:9,fill:S.faint}) + T(rx+(rw-4)/2,ry+98,'1',{size:9,fill:S.faint,anchor:'middle'}) + T(rx+rw-4,ry+98,'2',{size:9,fill:S.faint,anchor:'end'});
+
+  const mod = (x,w,title,n,ks) => {
+    let o = panel(x,352,w,152,title,{n,accent:A});
+    const step = w/ks.length;
+    ks.forEach((k,i)=>{ o += knob(x+step*(i+0.5),ky,44,k[1],k[0],k[2],{accent:A,bipolar:!!k[3]}); });
+    return o;
+  };
+  s += mod(308,272,'EXCITE','5',[['Strike',.35,'35 %'],['Excite air',.2,'20 %'],['Bow',0,'0 %'],['Pressure',.5,'50 %']]);
+  s += mod(588,272,'TONE','6',[['Softness',.45,'45 %'],['Buzz',.12,'12 %'],['Even level',.3,'30 %'],['Shimmer',.6,'60 %']]);
+  s += mod(868,188,'SPACE','7',[['Pickup',.18,'18 %'],['Tilt',.6,'+20 %',1],['Spread',.7,'70 %']]);
+  return s;
+}
+
+// ---------------------------------------------------------------------------
+// ModalSynth page
+// ---------------------------------------------------------------------------
+const PLATE = [1,2.5,2.51,4,5,5.02,6.5,6.526,8.5,8.534,9,10,10.04,12.5,12.55,13,13.052,14.5,14.558,16,17,17.068,18.5,18.574];
+const BEAM  = [1,2.7565,5.4039,8.933,13.3443,18.6379,24.8138,31.8719,39.8123,48.635,58.3399,68.9271,80.3966,92.7483,105.98,120.1,135.1,150.98,167.74,185.39,203.92,223.33,243.62,264.79];
+const METAL = [1,.85,.7,.6,.5,.4,.3,.2,.15,.11,.08,.06,.04,.03,.02,.01,.0093,.0086,.008,.0075,.007,.0065,.006,.0056];
+
+function modalPage(){
+  const A = S.modal;
+  let s = pitchRow(A,['Free','Scale','Scale All','MIDI','MIDI All'],1,'Scale','Major',' ', {9:'▲'});
+  s += T(802,22,'Frequency',{size:10,fill:S.muted});
+  s += R(802,28,148,36,{fill:S.screen,stroke:S.screenLine,r:4}) + T(814,52,'220.0',{size:18,fill:'#eef2f2'}) + T(866,52,'Hz',{size:11,fill:'#77858b'}) + T(940,52,'A3',{size:11,fill:A,anchor:'end'});
+  s += ledButton(962,32,82,32,'Freeze',false,{accent:A});
+
+  // spectrum
+  s += panel(0,80,700,212,'MODES',{n:'2',accent:A,right:'24 modes  ·  Plate → Beam 0.37  ·  Metal'});
+  const gx = 16, gy = 108, gw = 668, gh = 168, f0 = 220, sh = 0.37, exc = 0.27, lis = 0.41;
+  s += R(gx,gy,gw,gh,{fill:S.screen,stroke:S.screenLine,r:4});
+  const fx = f => gx + 8 + (Math.log10(f)-Math.log10(150))/(Math.log10(20000)-Math.log10(150))*(gw-16);
+  [200,500,1000,2000,5000,10000].forEach(f=>{ const x = fx(f); s += L(x,gy+4,x,gy+gh-16,{stroke:S.screenLine}); s += T(x,gy+gh-4,f>=1000?(f/1000)+'k':f,{size:8.5,fill:'#5f6c72',anchor:'middle'}); });
+  [0.25,0.5,0.75].forEach(t=>s += L(gx+4,gy+gh-18-t*(gh-30),gx+gw-4,gy+gh-18-t*(gh-30),{stroke:S.screenLine,dash:'2 4'}));
+  for (let i=0;i<24;i++){
+    const ratio = PLATE[i] + (BEAM[i]-PLATE[i])*sh;
+    const f = f0*ratio; if (f > 20000) continue;
+    const ex = Math.sin(Math.PI*exc*(i+1))**2, li = Math.sin(Math.PI*(lis*0.998+0.001)*(i+1))**2;
+    const a = Math.pow(METAL[i]*ex*li, 0.35);
+    const x = fx(f), h = Math.max(2, a*(gh-34)), y0 = gy+gh-18;
+    s += R(x-2.5,y0-h,5,h,{fill:i%2?'url(#specR)':'url(#specL)',r:1.5});
+    const t60 = 1 - i/30; s += L(x+4,y0-h,x+4+t60*16,y0-h,{stroke:i%2?S.modal:S.reso,sw:1,op:.6});
+    s += C(x,y0+6,1.6,{fill:ex>0.5?S.master:'#3a454b'});
+  }
+  s += T(gx+10,gy+16,'L  odd',{size:9,fill:S.reso}) + T(gx+50,gy+16,'R  even',{size:9,fill:S.modal}) + T(gx+96,gy+16,'●  excitation weight',{size:9,fill:S.master});
+  s += T(gx+gw-10,gy+16,'— T60',{size:9,fill:'#77858b',anchor:'end'});
+
+  // body: shape + material
+  s += panel(708,80,348,212,'BODY',{n:'3',accent:A,right:'Shape 0.37 · Material 0.00'});
+  s += knob(752,140,56,0.37/7*7/7,'Shape','Plate / Beam',{accent:A});
+  const shapes = ['Plate','Beam','Membrane','Bell','Glass','Pipe','Tube','Cantil.'];
+  shapes.forEach((nm,i)=>{
+    const bx = 808 + (i%4)*60, by = 104 + Math.floor(i/4)*50, on = i<2;
+    s += R(bx,by,56,44,{fill:on?S.raised:S.panel2,stroke:on?A:S.lineSoft,r:4,sw:on?1:1,op:1});
+    const g = by+20;
+    if (i===0) s += R(bx+18,g-9,20,18,{stroke:on?A:S.muted,r:1,sw:1.3});
+    if (i===1) s += R(bx+10,g-3,36,6,{stroke:on?A:S.muted,r:1,sw:1.3});
+    if (i===2) s += C(bx+28,g,10,{stroke:S.muted,sw:1.3}) + `<ellipse cx="${bx+28}" cy="${g}" rx="10" ry="3" fill="none" stroke="${S.muted}" stroke-width="1"/>`;
+    if (i===3) s += `<path d="M${bx+18} ${g+9} q0 -18 10 -18 q10 0 10 18 z" fill="none" stroke="${S.muted}" stroke-width="1.3"/>`;
+    if (i===4) s += `<path d="M${bx+20} ${g-9} h16 l-3 14 h-10 z M${bx+28} ${g+5} v4" fill="none" stroke="${S.muted}" stroke-width="1.3"/>`;
+    if (i===5) s += R(bx+12,g-5,32,10,{stroke:S.muted,r:5,sw:1.3});
+    if (i===6) s += R(bx+12,g-5,32,10,{stroke:S.muted,r:1,sw:1.3}) + L(bx+44,g-5,bx+44,g+5,{stroke:S.muted,sw:2.5});
+    if (i===7) s += L(bx+14,g-8,bx+14,g+8,{stroke:S.muted,sw:2.5}) + L(bx+14,g,bx+44,g+3,{stroke:S.muted,sw:1.6});
+    s += T(bx+28,by+39,nm,{size:9,fill:on?S.text:S.muted,anchor:'middle'});
+  });
+  s += L(720,210,1044,210,{stroke:S.lineSoft});
+  s += knob(752,242,40,0,'Material','',{accent:A});
+  ['Metal','Wood','Glass','Damped','Sustain'].forEach((nm,i)=>{
+    const bx = 808 + i*48, on = i===0;
+    s += R(bx,226,44,28,{fill:on?S.raised:S.panel2,stroke:on?A:S.lineSoft,r:4});
+    s += T(bx+22,244,nm,{size:9.5,fill:on?S.text:S.muted,anchor:'middle'});
+  });
+  // material roll-off sparkline
+  let d = 'M808 282'; METAL.slice(0,16).forEach((a,i)=>{ d += ` L${808+i*15.5} ${282-a*16}`; });
+  s += `<path d="${d}" stroke="${A}" fill="none" stroke-width="1.3" opacity=".8"/>` + T(1044,282,'amplitude roll-off',{size:8.5,fill:S.faint,anchor:'end'});
+
+  // row C1
+  const mod = (x,y,w,h,title,n,ks,ky,right='') => {
+    let o = panel(x,y,w,h,title,{n,accent:A,right});
+    const step = w/ks.length;
+    ks.forEach((k,i)=>{ o += knob(x+step*(i+0.5),ky,k[4]||40,k[1],k[0],k[2],{accent:A,bipolar:!!k[3],dim:!!k[5]}); });
+    return o;
+  };
+  s += mod(0,300,520,104,'RESONANCE','4',[['Decay',.52,'1.00 s'],['Brightness',.35,'0.70'],['Structure',.25,'0.25'],['Spread',.5,'1.00'],['Inharm.',.0,'0.00'],['Tension',.0,'0.00']],348);
+  s += panel(528,300,528,104,'POSITION',{n:'5',accent:A,right:''});
+  // excitation/listen diagram on a bar
+  s += R(544,330,150,44,{fill:S.screen,stroke:S.screenLine,r:3});
+  s += L(552,352,686,352,{stroke:'#4a565c',sw:2});
+  s += C(552+134*0.27,352,4,{fill:S.master}) + T(552+134*0.27,346-0,'',{});
+  s += `<path d="M${552+134*0.41} 343 l4 6 h-8 z" fill="${S.reso}"/>`;
+  s += T(548,370,'● strike  ▲ listen',{size:8.5,fill:'#77858b'});
+  [['Excite',.27,'0.27'],['Listen',.41,'0.41'],['Odd/even',.0,'0.00'],['Modes',.71,'24'],['Dec. env',.3,'0.30']].forEach((k,i)=>{
+    s += knob(730+i*66,348,40,k[1],k[0],k[2],{accent:A});
+  });
+  // row C2
+  s += panel(0,412,520,92,'MIDI EXCITER',{n:'6',accent:A,right:'note-on → pulse / Hertz hammer'});
+  s += ledButton(14,436,104,24,'Exciter',true,{accent:A});
+  s += ledButton(14,468,104,24,'Pitch',false,{accent:A});
+  s += knob(170,454,36,.4,'Hammer','0.40',{accent:A});
+  s += knob(246,454,36,.5,'Hardness','0.50',{accent:A});
+  s += knob(322,454,36,.2,'Vel. bright','0.20',{accent:A});
+  // hammer force curve
+  s += R(376,432,130,62,{fill:S.screen,stroke:S.screenLine,r:3});
+  let hd = 'M382 486'; for (let t=0;t<=40;t++){ const u=t/40; hd += ` L${382+u*118} ${486-46*Math.pow(Math.sin(Math.PI*Math.min(1,u*1.6)),1.3)*(u<0.625?1:0)}`; }
+  s += `<path d="${hd}" stroke="${S.master}" fill="none" stroke-width="1.4"/>` + T(500,444,'F = K·x^1.3',{size:8.5,fill:'#77858b',anchor:'end'});
+
+  s += panel(528,412,528,92,'INPUT',{n:'7',accent:A,right:'drive → filter → body'});
+  s += knob(566,450,36,.0,'Drive','0.00',{accent:A});
+  const fm = ['Off','LP','HP','BP','Comb','Formant','Shelf'];
+  fm.forEach((nm,i)=>{ const bx = 608+i*44, on = i===3; s += R(bx,434,40,22,{fill:on?S.raised:S.panel2,stroke:on?A:S.lineSoft,r:3}) + T(bx+20,449,nm,{size:9.5,fill:on?S.text:S.muted,anchor:'middle'}); });
+  // response curve (BP)
+  s += R(608,462,172,34,{fill:S.screen,stroke:S.screenLine,r:3});
+  let rd = 'M612 492'; for (let t=0;t<=50;t++){ const u = t/50, q = Math.exp(-Math.pow((u-0.62)*5,2)); rd += ` L${612+u*164} ${492-q*24}`; }
+  s += `<path d="${rd}" stroke="${A}" fill="none" stroke-width="1.4"/>`;
+  s += knob(944,450,36,.66,'Cutoff','5.00 kHz',{accent:A});
+  s += knob(1012,450,36,0,'Shelf','0.0 dB',{accent:A,dim:true});
+  return s;
+}
+
+// ---------------------------------------------------------------------------
+// Component kit board
+// ---------------------------------------------------------------------------
+function kit(){
+  let s = `<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="720" viewBox="0 0 1080 720">${defs()}`;
+  s += R(0,0,1080,720,{fill:S.chassis});
+  s += panel(20,20,520,220,'KNOBS · L 64 / M 46 / S 36',{n:'K',accent:S.reso});
+  s += knob(80,110,64,.62,'Large','62 %') + knob(190,110,46,.35,'Medium','35 %') + knob(290,110,36,.8,'Small','80 %');
+  s += knob(380,110,46,.62,'Bipolar','+24 %',{bipolar:true}) + knob(470,110,46,.5,'Disabled','—',{dim:true});
+  s += T(36,206,'270° arc · cap 0.74r with drop shadow · pointer 0.18→0.64r',{size:9.5,fill:S.faint});
+  s += T(36,222,'Vertical drag · Shift = fine · double-click = default · right-click = menu',{size:9.5,fill:S.faint});
+
+  s += panel(560,20,500,220,'FADERS · SLIDERS',{n:'F',accent:S.reso});
+  s += fader(590,60,140,.7) + fader(630,60,140,.35,{accent:S.modal}) + fader(670,60,140,.5,{dim:true});
+  s += hslider(730,90,300,.45) + hslider(730,130,300,.5,{bipolar:true,accent:S.modal}) + hslider(730,170,300,.8,{accent:S.master});
+  s += T(730,214,'track 4 px · cap 22×14 · fill from 0 or bipolar centre',{size:9.5,fill:S.faint});
+
+  s += panel(20,256,520,200,'SWITCHES · SELECTORS',{n:'S',accent:S.modal});
+  s += ledButton(36,290,120,26,'LED on',true) + ledButton(166,290,120,26,'LED off',false) + ledButton(296,290,120,26,'Modal accent',true,{accent:S.modal});
+  s += seg(36,346,360,32,['Free','Scale','Chord','MIDI','MIDI All'],2) ;
+  s += dropdown(36,410,240,30,'Dropdown','Major Triad',{hint:'⇅'});
+  s += rootKeys(300,410,196,36,9,[9,11,1,2,4,6,8],{9:'1',1:'2',4:'3'},{accent:S.modal});
+
+  s += panel(560,256,500,200,'TYPE · COLOUR TOKENS',{n:'T',accent:S.master});
+  s += T(580,302,'MASTER SPARK',{size:16,fill:S.text}) + T(720,302,'16 / title',{size:10,fill:S.faint});
+  s += T(580,326,'392.00 Hz',{size:22,fill:S.text}) + T(720,326,'22 / readout',{size:10,fill:S.faint});
+  s += T(580,348,'STRINGS',{size:10.5,fill:S.text}) + T(720,348,'10.5 / module title (caps, no tracking)',{size:10,fill:S.faint});
+  s += T(580,368,'Feedback',{size:11,fill:S.text}) + T(720,368,'11 / label · 10 / value',{size:10,fill:S.faint});
+  ['chassis','panel','panel2','raised','line','text','muted','reso','modal','master','led','warn'].forEach((k,i)=>{
+    const x = 580 + (i%6)*78, y = 384 + Math.floor(i/6)*34;
+    s += R(x,y,20,20,{fill:S[k],stroke:S.line,r:3}) + T(x+26,y+14,k,{size:9.5,fill:S.muted});
+  });
+
+  s += panel(20,472,1040,228,'INTERACTION · STATES',{n:'I',accent:S.reso});
+  const states = [['Idle',0],['Hover',1],['Dragging',2],['Text entry',3],['Invalid',4],['Disabled',5]];
+  states.forEach(([nm,k],i)=>{
+    const x = 60 + i*166;
+    s += R(x-30,500,140,170,{fill:S.panel2,stroke:k===1?S.reso:S.lineSoft,r:5});
+    if (k===2) s += C(x+40,560,34,{fill:S.reso,op:.12});
+    s += knob(x+40,560,46,.55,'Feedback',k===3||k===4?'':'55 %',{dim:k===5});
+    if (k===3) s += R(x+6,603,68,20,{fill:S.screen,stroke:S.reso,r:3}) + T(x+40,617,'0.55|',{size:10.5,fill:'#eef2f2',anchor:'middle'});
+    if (k===4) s += R(x+6,603,68,20,{fill:S.screen,stroke:S.warn,r:3}) + T(x+40,617,'Invalid · Esc',{size:9.5,fill:S.warn,anchor:'middle'});
+    s += T(x+40,654,nm,{size:11,fill:S.text,anchor:'middle'});
+  });
+  s += T(36,692,'Text entry stays a native Win32 EDIT child (IME, clipboard, contract test) positioned over the value; hover writes the status bar.',{size:9.5,fill:S.faint});
+  return s + '</svg>';
+}
+
+function render(){
+  document.getElementById('f-shell').innerHTML = shell('reso', shellOverview(), ['Blend','Crossfades Resochord (left) and ModalSynth (right); an engine sleeps at either end.']);
+  document.getElementById('f-reso').innerHTML = shell('reso', resochordPage(), ['Feedback · String 3','Loop gain as a pitch-independent decay time. Linked to String 1 while Comb Link is on.']);
+  document.getElementById('f-modal').innerHTML = shell('modal', modalPage(), ['Excitation position','Where the body is struck: sin²(π·pos·n) weights each mode. 0.5 cancels every even partial.']);
+  document.getElementById('f-kit').innerHTML = kit();
+}
+
+// Overview page used on the shell board: the two engine modules as summary cards
+function shellOverview(){
+  let s = panel(0,0,520,504,'RESOCHORD  ·  overview',{n:'I',accent:S.reso,right:'6 strings · Chord · Lydian 13th'});
+  s += `<g transform="translate(0,0)">`;
+  for (let i=0;i<6;i++){ const x = 40+i*76; const on = i<4;
+    let d=`M${x} 70`; for(let t=0;t<=60;t++){ d+=` L${(x+(on?7:0)*Math.sin(Math.PI*t/60)*Math.sin(Math.PI*(2+i)*t/60)).toFixed(2)} ${70+t*4}`; }
+    s += `<path d="${d}" stroke="${on?S.reso:S.faint}" stroke-width="1.6" fill="none"/>` + T(x,330,['C4','E4','G4','B4','D5','F5'][i],{size:13,fill:on?S.text:S.faint,anchor:'middle'});
+  }
+  s += L(20,70+0.18*240,500,70+0.18*240,{stroke:S.master,dash:'3 4',op:.8});
+  s += knob(80,420,56,.2,'Model','Harm / Neg',{accent:S.reso}) + knob(200,420,46,.35,'Strike','35 %') + knob(290,420,46,.6,'Shimmer','60 %') + knob(380,420,46,.45,'Softness','45 %') + knob(462,420,40,.12,'Buzz','12 %');
+  s += `</g>`;
+  s += panel(536,0,520,504,'MODALSYNTH  ·  overview',{n:'II',accent:S.modal,right:'Plate → Beam · Metal · 24 modes'});
+  for (let i=0;i<24;i++){ const ratio = PLATE[i]+(BEAM[i]-PLATE[i])*0.37, f = 220*ratio; if (f>20000) continue;
+    const x = 556 + (Math.log10(f)-Math.log10(100))/(Math.log10(20000)-Math.log10(100))*470;
+    const ex = Math.sin(Math.PI*.27*(i+1))**2, li = Math.sin(Math.PI*.41*(i+1))**2, a = Math.pow(METAL[i]*ex*li,.35);
+    s += R(x-3,330-a*250,6,a*250,{fill:i%2?'url(#specR)':'url(#specL)',r:2}); }
+  s += L(556,330,1036,330,{stroke:S.line});
+  s += knob(600,420,56,.37/7,'Shape','Plate / Beam',{accent:S.modal}) + knob(720,420,46,0,'Material','Metal',{accent:S.modal}) + knob(810,420,46,.52,'Decay','1.00 s',{accent:S.modal}) + knob(900,420,46,.35,'Bright','0.70',{accent:S.modal}) + knob(990,420,46,.27,'Excite','0.27',{accent:S.modal});
+  return s;
+}
+
+document.getElementById('skinbar').addEventListener('click', e=>{
+  const b = e.target.closest('button'); if (!b) return;
+  S = SKINS[b.dataset.skin];
+  document.querySelectorAll('#skinbar button').forEach(x=>x.classList.toggle('on', x===b));
+  render();
+});
+// ?board=shell|reso|modal|kit&skin=graphite|porcelain renders one 1080×720 board at (0,0) for PNG export
+const qp = new URLSearchParams(location.search);
+if (qp.get('skin') && SKINS[qp.get('skin')]) S = SKINS[qp.get('skin')];
+render();
+if (qp.get('board')){
+  const f = document.getElementById('f-' + qp.get('board'));
+  document.body.innerHTML = ''; document.body.appendChild(f);
+  document.body.style.background = S.chassis; f.style.boxShadow = 'none'; f.style.borderRadius = '0';
+}
+</script>
+</body>
+</html>
