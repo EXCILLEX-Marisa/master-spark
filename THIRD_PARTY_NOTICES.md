@@ -4,9 +4,12 @@
 
 Copyright (c) 2016 The Inter Project Authors (https://github.com/rsms/inter).
 The bundled `Resources/fonts/Inter-Medium.ttf` identifies itself as Inter Medium
-4.001 (git-9221beed3). The existing font is embedded in the native editor;
-its license is included at `Resources/fonts/OFL-Inter.txt` and distributed as
-`Inter_Font_License.txt`. The UI revision adds no new font binary.
+4.001 (git-9221beed3). `Resources/fonts/Inter-SemiBold.ttf` (added for the Visage
+UI, P2) is the unmodified `extras/ttf/Inter-SemiBold.ttf` from the Inter 4.1
+release zip (`Inter-4.1.zip`, SHA-256 9883FDD4A49D4FB66BD8177BA6625EF9A64AA45899767DDE3D36AA425756B11E).
+Both fonts are embedded in the native editor;
+their license is included at `Resources/fonts/OFL-Inter.txt` and distributed as
+`Inter_Font_License.txt`.
 
 ## Mutable Instruments Eurorack (MIT License)
 https://github.com/pichenettes/eurorack

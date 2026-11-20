@@ -151,6 +151,14 @@ public:
     float getCombFrequencyHz(int combIndex) const noexcept;
     bool isCombEnabled(int combIndex) const noexcept;
     int getActiveCombCount() const noexcept { return activeCombCount; }
+    /** Audio thread only: peak |loop read| of a string since the previous call (UI energy meter). */
+    float takeCombPeak(int combIndex) noexcept
+    {
+        if (combIndex < 0 || combIndex >= MAX_COMBS) return 0.0f;
+        const float peak = combs[static_cast<size_t>(combIndex)].uiPeak;
+        combs[static_cast<size_t>(combIndex)].uiPeak = 0.0f;
+        return peak;
+    }
 
     // ========================================================================
     // 音阶/调式系统
@@ -243,6 +251,8 @@ private:
         std::array<float, NUM_CHANNELS> buzzEnvelope {};
         // Follower of the raw |loop read| for Even Level (2/(1+L) output gain).
         std::array<float, NUM_CHANNELS> evenState {};
+        // UI metering only: peak |loop read| since the last takeCombPeak(). Never read by DSP.
+        float uiPeak = 0.0f;
         // Shimmer sparkle shelf (per-channel TPT state) and its smoothed gain;
         // the right-channel Buzz pickup phase offset decorrelates the sidebands.
         std::array<float, NUM_CHANNELS> sparkleState {};

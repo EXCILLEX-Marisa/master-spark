@@ -63,6 +63,22 @@ public:
     static juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout();
     juce::AudioProcessorValueTreeState apvts;
 
+    // UI telemetry (P3). Written relaxed on the audio thread from values it already computes;
+    // never feeds back into processing, so output stays bit-identical with or without an editor.
+    struct Telemetry
+    {
+        float peak[2] {};          // max |output| since the previous read, per channel
+        float gainReductionDb = 0; // deepest limiter reduction since the previous read (<= 0)
+        bool resochordAwake = true, modalAwake = true, bypassed = false;
+        int lastNote = -1, lastVelocity = 0;   // most recent note-on (velocity 1..127)
+        float load = 0;            // callback time / buffer duration, 0..1+
+        std::array<float, 6> stringPeak {};    // Resochord per-string loop peak since the previous read
+    };
+    Telemetry readTelemetry() noexcept;      // message thread; resets the peak/GR accumulators
+    static constexpr int scopeLength = 1024; // mono output, decimated by scopeDecimation
+    static constexpr int scopeDecimation = 8;
+    int readScope(float* destination, int count) const noexcept;   // newest last; returns samples written
+
 private:
     bool restoreState(const void*, int, bool restoreEditor);
     std::atomic<int> editorSkin_ {0}, editorWidth_ {editorWidth}, editorHeight_ {editorHeight};
@@ -89,6 +105,17 @@ private:
     // All delay and work buffers are allocated in prepareToPlay, not process.
     ModalSynth modal_;
     std::array<std::atomic<float>, 6> uiStringHz_ {};
+    // Telemetry accumulators: single writer (audio thread), single reader (message thread).
+    std::array<std::atomic<float>, 2> uiPeak_ {};
+    std::array<std::atomic<float>, 6> uiStringPeak_ {};
+    std::atomic<float> uiMinLimiterGain_ { 1.0f };
+    std::atomic<bool> uiResochordAwake_ { true }, uiModalAwake_ { true }, uiBypassed_ { false };
+    std::atomic<int> uiLastNote_ { -1 }, uiLastVelocity_ { 0 };
+    std::array<std::atomic<float>, scopeLength> uiScope_ {};
+    std::atomic<int> uiScopeWrite_ { 0 };
+    int scopePhase_ = 0;
+    juce::AudioProcessLoadMeasurer loadMeasurer_;
+    void publishTelemetry(const juce::AudioBuffer<float>&, const juce::MidiBuffer&, int channels, float minLimiterGain) noexcept;
     juce::AudioBuffer<float> resochordWet_, modalWet_;
     juce::MidiBuffer resochordMidi_, modalMidi_;
     juce::SmoothedValue<float> blend_ { 0.5f }, mix_ { 0.5f };

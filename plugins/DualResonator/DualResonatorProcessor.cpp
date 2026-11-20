@@ -69,6 +69,7 @@ void DualResonatorProcessor::prepareToPlay(double rate, int maximumBlockSize)
     resochord_.prepare(rate, capacity_);
     modal_.prepare(rate, capacity_);
     limiter_.prepare(rate);
+    loadMeasurer_.reset(rate, capacity_);
     for (auto* smoother : {&blend_, &mix_, &outputGain_, &bypassMix_})
         smoother->reset(rate, 0.02);
     blend_.setCurrentAndTargetValue(blendParameter_->load());
@@ -100,6 +101,7 @@ void DualResonatorProcessor::process(juce::AudioBuffer<float>& audio, juce::Midi
     const int channels = juce::jmin(2, getTotalNumOutputChannels());
     const int samples = audio.getNumSamples();
     if (capacity_ <= 0 || channels <= 0 || samples <= 0) return;
+    const juce::AudioProcessLoadMeasurer::ScopedTimer loadTimer(loadMeasurer_, samples);
     const bool needsReset = resetRequested_.exchange(false, std::memory_order_acq_rel);
     // 0.6.21 True Bypass: 插件内 bypass（或宿主 bypass）时完全跳过所有处理，
     // 输入缓冲原样返回——0 引擎运行、0 参数同步、0 限幅。reset 请求仍然被
@@ -111,6 +113,10 @@ void DualResonatorProcessor::process(juce::AudioBuffer<float>& audio, juce::Midi
             resochord_.reset(); modal_.reset();
             limiter_.reset();
         }
+        uiBypassed_.store(true, std::memory_order_relaxed);
+        uiResochordAwake_.store(false, std::memory_order_relaxed);
+        uiModalAwake_.store(false, std::memory_order_relaxed);
+        publishTelemetry(audio, midi, channels, 1.0f);   // meters show the passed-through input
         return;
     }
     if (needsReset) clearMidiState();
@@ -133,6 +139,7 @@ void DualResonatorProcessor::process(juce::AudioBuffer<float>& audio, juce::Midi
     const bool runResochord = blendTarget < 0.999f;
     const bool runModal = blendTarget > 0.001f;
     const bool limiterEnabled = limiterParameter_->load(std::memory_order_relaxed) > .5f;
+    float minLimiterGain = 1.0f;
     for (int start = 0; start < samples; start += capacity_)
     {
         const int count = juce::jmin(capacity_, samples - start);
@@ -148,8 +155,13 @@ void DualResonatorProcessor::process(juce::AudioBuffer<float>& audio, juce::Midi
             resochordMidi_.addEvents(midi, start, count, -start);
             resochord_.process(resochordBlock, resochordMidi_);
             for (int i = 0; i < 6; ++i)
+            {
                 uiStringHz_[(size_t) i].store(resochord_.getCombFrequencyHz(i),
                     std::memory_order_relaxed);
+                const float peak = resochord_.takeCombPeak(i);
+                auto& slot = uiStringPeak_[(size_t) i];
+                if (peak > slot.load(std::memory_order_relaxed)) slot.store(peak, std::memory_order_relaxed);
+            }
         }
         else
         {
@@ -197,6 +209,7 @@ void DualResonatorProcessor::process(juce::AudioBuffer<float>& audio, juce::Midi
                 processedFrame[static_cast<size_t>(ch)] = ((1.0f - m) * dry + m * wet) * gain;
             }
             limiter_.processFrame(processedFrame.data(), channels, limiterEnabled);
+            if (limiterEnabled) minLimiterGain = juce::jmin(minLimiterGain, limiter_.gain());
             for (int ch = 0; ch < channels; ++ch)
             {
                 const float dry = audio.getSample(ch, start + i);
@@ -205,7 +218,70 @@ void DualResonatorProcessor::process(juce::AudioBuffer<float>& audio, juce::Midi
             }
         }
     }
+    uiBypassed_.store(false, std::memory_order_relaxed);
+    uiResochordAwake_.store(runResochord, std::memory_order_relaxed);
+    uiModalAwake_.store(runModal, std::memory_order_relaxed);
+    publishTelemetry(audio, midi, channels, minLimiterGain);
     midi.clear();
+}
+
+void DualResonatorProcessor::publishTelemetry(const juce::AudioBuffer<float>& audio, const juce::MidiBuffer& midi,
+                                              int channels, float minLimiterGain) noexcept
+{
+    const int samples = audio.getNumSamples();
+    for (int ch = 0; ch < channels; ++ch)
+    {
+        const float blockPeak = audio.getMagnitude(ch, 0, samples);
+        auto& slot = uiPeak_[static_cast<size_t>(ch)];
+        if (blockPeak > slot.load(std::memory_order_relaxed)) slot.store(blockPeak, std::memory_order_relaxed);
+    }
+    if (minLimiterGain < uiMinLimiterGain_.load(std::memory_order_relaxed))
+        uiMinLimiterGain_.store(minLimiterGain, std::memory_order_relaxed);
+    for (const auto metadata : midi)
+    {
+        const auto message = metadata.getMessage();
+        if (message.isNoteOn())
+        {
+            uiLastNote_.store(message.getNoteNumber(), std::memory_order_relaxed);
+            uiLastVelocity_.store(message.getVelocity(), std::memory_order_relaxed);
+        }
+    }
+    int write = uiScopeWrite_.load(std::memory_order_relaxed);
+    for (int i = 0; i < samples; ++i)
+    {
+        if (++scopePhase_ < scopeDecimation) continue;
+        scopePhase_ = 0;
+        float mono = 0;
+        for (int ch = 0; ch < channels; ++ch) mono += audio.getSample(ch, i);
+        uiScope_[static_cast<size_t>(write)].store(mono / static_cast<float>(channels), std::memory_order_relaxed);
+        write = (write + 1) % scopeLength;
+    }
+    uiScopeWrite_.store(write, std::memory_order_release);
+}
+
+DualResonatorProcessor::Telemetry DualResonatorProcessor::readTelemetry() noexcept
+{
+    Telemetry t;
+    for (size_t ch = 0; ch < 2; ++ch) t.peak[ch] = uiPeak_[ch].exchange(0.0f, std::memory_order_relaxed);
+    const float gain = uiMinLimiterGain_.exchange(1.0f, std::memory_order_relaxed);
+    t.gainReductionDb = gain < 1.0f ? juce::Decibels::gainToDecibels(gain, -60.0f) : 0.0f;
+    t.resochordAwake = uiResochordAwake_.load(std::memory_order_relaxed);
+    t.modalAwake = uiModalAwake_.load(std::memory_order_relaxed);
+    t.bypassed = uiBypassed_.load(std::memory_order_relaxed);
+    t.lastNote = uiLastNote_.load(std::memory_order_relaxed);
+    t.lastVelocity = uiLastVelocity_.load(std::memory_order_relaxed);
+    t.load = static_cast<float>(loadMeasurer_.getLoadAsProportion());
+    for (size_t i = 0; i < 6; ++i) t.stringPeak[i] = uiStringPeak_[i].exchange(0.0f, std::memory_order_relaxed);
+    return t;
+}
+
+int DualResonatorProcessor::readScope(float* destination, int count) const noexcept
+{
+    count = juce::jlimit(0, scopeLength, count);
+    const int write = uiScopeWrite_.load(std::memory_order_acquire);
+    for (int i = 0; i < count; ++i)
+        destination[i] = uiScope_[static_cast<size_t>((write - count + i + scopeLength) % scopeLength)].load(std::memory_order_relaxed);
+    return count;
 }
 
 juce::AudioProcessorParameter* DualResonatorProcessor::getBypassParameter() const

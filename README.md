@@ -14,6 +14,10 @@ ModalSynth opens in Modal. The editor exposes the modal controls without a Model
 
 See the [research roadmap and experiment plans](docs/research/README.md) for the offline coupled-mode study and the longer-term development sequence.
 
+## UI redesign (in progress)
+
+A Visage (GPU) renderer with the v3 design is being built behind the `MS_ENABLE_VISAGE` CMake option; the default build still uses the JUCE editor. Status, build steps and next tasks: [docs/ui-redesign/HANDOFF.md](docs/ui-redesign/HANDOFF.md).
+
 ## Build on Windows
 
 Requires CMake 3.22 or newer and a Visual Studio C++ toolchain with the Windows SDK. The repository includes the JUCE sources used by the project.

@@ -1184,6 +1184,8 @@ float Resochord::processCombSample(CombFilter& comb, int combIdx, int channel,
             : -readDelayLagrange3(comb.resonanceHistory[channel], writePosition - readOffset);
     }
 
+    // UI energy meter (observational; never feeds back into the loop or output).
+    comb.uiPeak = std::max(comb.uiPeak, std::fabs(stringDelayed));
     if (currentEvenMixValue > 0.0f)
     {
         // Plasmonic-style per-string level follower: gain = 2/(1+|loop read|),

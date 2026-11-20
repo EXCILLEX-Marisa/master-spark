@@ -1,4 +1,5 @@
 #include "DualResonatorProcessor.h"
+#include "PresetLibrary.h"
 #include <algorithm>
 #include <iostream>
 #include <stdexcept>
@@ -503,6 +504,58 @@ int main(int argc, char** argv)
                         }
             }
             std::cout<<"PASS preset "<<file.getFileName()<<'\n';
+        }
+        // P3 preset browser: scan, manifest tags, wrap-around stepping, loading via the sound path.
+        {
+            const juce::File folder(juce::String::fromUTF8(argv[2]));
+            PresetLibrary library;
+            library.scan({ folder });
+            require(static_cast<int>(library.entries().size()) == files.size(), "library lists every factory preset");
+            const int halo = library.indexOf(folder.getChildFile("Glass Halo.resonator"));
+            require(halo >= 0 && library.entries()[static_cast<size_t>(halo)].tag.isNotEmpty()
+                    && library.entries()[static_cast<size_t>(halo)].purpose.isNotEmpty(), "manifest supplies tag and purpose");
+            for (const auto& entry : library.entries())
+                require(entry.tag == "STRINGS" || entry.tag == "HYBRID" || entry.tag == "BODY", ("factory tag derived from blend: " + entry.name.toStdString()).c_str());
+            const int last = static_cast<int>(library.entries().size()) - 1;
+            require(library.step(last, 1) == 0 && library.step(0, -1) == last && library.step(-1, 1) == 0, "preset stepping wraps");
+            DualResonatorProcessor processor, reference;
+            processor.setEditorPreferences({ 1, 1080, 720 });
+            juce::MemoryBlock before, after, expected, file;
+            processor.getPresetInformation(before);
+            require(library.load(halo, processor), "library loads a preset");
+            processor.getPresetInformation(after);
+            require(folder.getChildFile("Glass Halo.resonator").loadFileAsData(file)
+                    && reference.setPresetInformation(file.getData(), static_cast<int>(file.getSize())), "reference load");
+            reference.getPresetInformation(expected);
+            require(after == expected && after != before && processor.getEditorPreferences().skin == 1, "library load equals file load and keeps UI prefs");
+            require(!library.load(-1, processor) && !library.load(last + 1, processor), "out-of-range load rejected");
+            std::cout << "PASS preset library (" << library.entries().size() << " entries)\n";
+        }
+        // P3 telemetry: meters, limiter reduction, scope and last note, read without touching audio.
+        {
+            DualResonatorProcessor processor;
+            auto set = [&](const char* id, float v) { auto* p = processor.apvts.getParameter(id); p->setValueNotifyingHost(p->convertTo0to1(v)); };
+            set("reso_outGuard", 1); set("outputDb", 12); set("mix", 0);
+            processor.prepareToPlay(48000, 256);
+            juce::AudioBuffer<float> audio(2, 256);
+            for (int i = 0; i < 256; ++i) for (int ch = 0; ch < 2; ++ch) audio.setSample(ch, i, (i % 16 < 8 ? 0.6f : -0.6f) * (ch ? 0.5f : 1.0f));
+            juce::MidiBuffer midi;
+            midi.addEvent(juce::MidiMessage::noteOn(1, 64, static_cast<juce::uint8>(100)), 3);
+            processor.processBlock(audio, midi);
+            const auto t = processor.readTelemetry();
+            require(t.peak[0] > 0.5f && t.peak[0] <= 0.97f && t.peak[1] > 0.0f, "peak meter sees the limited output");
+            require(t.gainReductionDb < -3.0f, "limiter reduction is reported");
+            require(t.lastNote == 64 && t.lastVelocity == 100 && !t.bypassed && t.resochordAwake && t.modalAwake, "note and engine state reported");
+            require(t.stringPeak[0] > 0.0f && t.stringPeak[5] == 0.0f, "per-string energy: enabled string rings, disabled string is silent");
+            const auto again = processor.readTelemetry();
+            require(again.peak[0] == 0.0f && again.gainReductionDb == 0.0f, "reading resets the peak and reduction accumulators");
+            std::vector<float> scope(64);
+            require(processor.readScope(scope.data(), 64) == 64
+                    && std::any_of(scope.begin(), scope.end(), [](float v) { return std::abs(v) > 0.1f; }), "scope holds recent output");
+            set("bypass", 1);
+            processor.processBlock(audio, midi);
+            require(processor.readTelemetry().bypassed, "bypass reported");
+            std::cout << "PASS telemetry\n";
         }
         return 0;
     }

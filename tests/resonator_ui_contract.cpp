@@ -21,18 +21,21 @@ static void set(DualResonatorProcessor& processor, const char* id, float value)
     parameter->setValueNotifyingHost(parameter->convertTo0to1(value));
 }
 
-static void collect(juce::Component& component, std::vector<ParameterControl*>& controls)
+// P1: assertions go through the framework-neutral EditorModel. Only native text entry and the
+// readout hit box are view-level checks (they need the JUCE view and a Win32 peer).
+using ms::model::ControlModel;
+using ms::model::EditorModel;
+using ms::model::Style;
+
+static ControlModel& control(DualResonatorEditor& editor, const juce::String& id)
 {
-    if (auto* control = dynamic_cast<ParameterControl*>(&component)) controls.push_back(control);
-    for (auto* child : component.getChildren()) collect(*child, controls);
+    return editor.model().control(id);
 }
 
-static ParameterControl& control(DualResonatorEditor& editor, const juce::String& id)
+static ParameterControl& view(DualResonatorEditor& editor, const juce::String& id)
 {
-    std::vector<ParameterControl*> controls;
-    collect(editor, controls);
-    for (auto* result : controls) if (result->parameterId() == id) return *result;
-    throw std::runtime_error("missing control " + id.toStdString());
+    if (auto* result = editor.viewFor(id)) return *result;
+    throw std::runtime_error("missing view " + id.toStdString());
 }
 
 struct Gestures final : juce::AudioProcessorParameter::Listener
@@ -72,8 +75,8 @@ static void editingContract()
     require(control(editor, "modal_mat").commitText("1.65"), "continuous material entry");
     require(control(editor, "reso_combMode").commitText("0.37"), "continuous Resochord model entry");
     require(control(editor, "reso_combMode").displayText().contains("Harmonic / Negative"), "continuous string model name");
-    require(control(editor, "reso_c1Lv").slider().getSliderStyle() == juce::Slider::LinearVertical, "level is a vertical mixer fader");
-    require(control(editor, "reso_c1Fb").slider().getSliderStyle() == juce::Slider::RotaryHorizontalVerticalDrag, "feedback is an inspector knob");
+    require(control(editor, "reso_c1Lv").style() == Style::Fader, "level is a vertical mixer fader");
+    require(control(editor, "reso_c1Fb").style() == Style::Macro, "feedback is an inspector knob");
     juce::MemoryBlock selectionBefore, selectionAfter;
     processor.getPresetInformation(selectionBefore);
     for (int string = 0; string < 6; ++string)
@@ -108,12 +111,12 @@ static void editingContract()
     {
         auto* ranged = processor.apvts.getParameter(id);
         const auto expected = ranged->convertFrom0to1(ranged->getDefaultValue());
-        require(std::abs(control(editor, id).slider().getDoubleClickReturnValue() - expected) < .001, "physical double-click default");
+        require(std::abs(control(editor, id).doubleClickDefault() - expected) < .001, "physical double-click default");
     }
     set(processor, "modal_scMode", 2.0f);
-    require(control(editor, "modal_scMode").combo().getText() == "Scale All", "modal scale semantics");
+    require(control(editor, "modal_scMode").selectedChoiceText() == "Scale All", "modal scale semantics");
     set(processor, "reso_scMode", 2.0f);
-    require(control(editor, "reso_scMode").combo().getText() == "Chord", "Resochord scale semantics");
+    require(control(editor, "reso_scMode").selectedChoiceText() == "Chord", "Resochord scale semantics");
     set(processor, "routing", 1.0f);
     editor.showSection(false, 3);
     require(control(editor, "blend").isEnabled(), "retired routing cannot disable Blend");
@@ -121,32 +124,33 @@ static void editingContract()
     editor.showEnginePage(false);
     require(control(editor, "blend").isEnabled(), "Blend always available");
     auto& scale = control(editor, "reso_scType");
-    scale.combo().setSelectedId(107, juce::sendNotificationSync);
+    scale.selectChoice(107);
     require(processor.apvts.getRawParameterValue("reso_chordTable")->load() == 7 && processor.apvts.getRawParameterValue("reso_scMode")->load() == 2, "Chord menu changes voicing only");
-    for (int index = 0; index < scale.combo().getNumItems(); ++index)
-        require(scale.combo().getItemId(index) > 100, "Chord mode contains no scales");
+    for (const auto& item : scale.choiceItems())
+        require(item.id > 100, "Chord mode contains no scales");
     set(processor, "reso_scMode", 1);
     editor.showEnginePage(false);
-    for (int index = 0; index < scale.combo().getNumItems(); ++index)
-        require(scale.combo().getItemId(index) < 100, "Scale mode contains no chords");
-    scale.combo().setSelectedId(2, juce::sendNotificationSync);
+    for (const auto& item : scale.choiceItems())
+        require(item.id < 100, "Scale mode contains no chords");
+    scale.selectChoice(2);
     require(processor.apvts.getRawParameterValue("reso_chordTable")->load() == 7 && processor.apvts.getRawParameterValue("reso_scType")->load() == 1, "scale selection preserves remembered chord");
     set(processor, "reso_scMode", 2);
     set(processor, "reso_chordTable", 7);
     scale.refreshChoice();
-    require(scale.combo().getSelectedId() == 107, "host automation refreshes contextual menu");
+    require(scale.selectedChoiceId() == 107, "host automation refreshes contextual menu");
     set(processor, "reso_chordTable", 0);
     juce::MemoryBlock beforeCustom, afterCustom;
     processor.getPresetInformation(beforeCustom);
     scale.refreshChoice();
-    require(scale.combo().getSelectedId() == 0 && scale.combo().getTextWhenNothingSelected() == "Custom (saved)", "legacy custom chord remains identifiable");
+    require(scale.selectedChoiceId() == 0 && scale.choicePlaceholder() == "Custom (saved)", "legacy custom chord remains identifiable");
     processor.getPresetInformation(afterCustom);
     require(beforeCustom == afterCustom, "menu refresh changed legacy custom sound");
-    require(output.valueBounds().getWidth() < output.getWidth() - 20, "value hitbox stays near digits");
+    auto& outputView = view(editor, "outputDb");
+    require(outputView.valueBounds().getWidth() < outputView.getWidth() - 20, "value hitbox stays near digits");
 #if JUCE_WINDOWS
     editor.addToDesktop(0);
-    output.beginEdit();
-    auto window = static_cast<HWND>(output.nativeEditorHandle());
+    outputView.beginEdit();
+    auto window = static_cast<HWND>(outputView.nativeEditorHandle());
     wchar_t className[32] {};
     require(window != nullptr && GetClassNameW(window, className, 32) > 0 && juce::String(className).equalsIgnoreCase("Edit"), "Windows system EDIT is used");
     SetWindowTextW(window, L"-3.4 dB");
@@ -161,19 +165,19 @@ static void editingContract()
         }
     };
     dispatch();
-    require(std::abs(processor.apvts.getRawParameterValue("outputDb")->load() + 3.4f) < .001f && output.nativeEditorHandle() == nullptr, "native Enter commits and closes");
-    output.beginEdit();
-    SetWindowTextW(static_cast<HWND>(output.nativeEditorHandle()), L"5");
-    SendMessageW(static_cast<HWND>(output.nativeEditorHandle()), WM_KEYDOWN, VK_ESCAPE, 0);
+    require(std::abs(processor.apvts.getRawParameterValue("outputDb")->load() + 3.4f) < .001f && outputView.nativeEditorHandle() == nullptr, "native Enter commits and closes");
+    outputView.beginEdit();
+    SetWindowTextW(static_cast<HWND>(outputView.nativeEditorHandle()), L"5");
+    SendMessageW(static_cast<HWND>(outputView.nativeEditorHandle()), WM_KEYDOWN, VK_ESCAPE, 0);
     dispatch();
     require(std::abs(processor.apvts.getRawParameterValue("outputDb")->load() + 3.4f) < .001f, "native Escape cancels");
-    output.beginEdit();
-    SendMessageW(static_cast<HWND>(output.nativeEditorHandle()), WM_KEYDOWN, VK_ESCAPE, 0);
-    output.cancelEdit(); output.beginEdit(); dispatch();
-    require(output.nativeEditorHandle() != nullptr, "stale native callback cannot cancel reopened edit");
-    output.cancelEdit();
+    outputView.beginEdit();
+    SendMessageW(static_cast<HWND>(outputView.nativeEditorHandle()), WM_KEYDOWN, VK_ESCAPE, 0);
+    outputView.cancelEdit(); outputView.beginEdit(); dispatch();
+    require(outputView.nativeEditorHandle() != nullptr, "stale native callback cannot cancel reopened edit");
+    outputView.cancelEdit();
     editor.showSection(true, 0);
-    auto& modes = control(editor, "modal_modes");
+    auto& modes = view(editor, "modal_modes");
     modes.beginEdit();
     require(modes.nativeEditorHandle() != nullptr, "native detail editor opened");
     set(processor, "modal_excFiltMode", 6);
@@ -190,6 +194,51 @@ static void editingContract()
     editor.removeFromDesktop();
 #endif
 }
+
+#if MS_ENABLE_VISAGE
+#include "ui/ControlModelBinding.h"
+
+// P2: the kit-to-model adapter keeps the host contract (balanced gestures, no writes outside a
+// gesture, disabled = inert) and maps contextual choices by index.
+static void kitBindingContract()
+{
+    DualResonatorProcessor processor;
+    DualResonatorEditor editor(processor);
+    auto& output = control(editor, "outputDb");
+    Gestures gestures;
+    output.parameter().addListener(&gestures);
+    ms::model::ControlModel* edited = nullptr;
+    ControlModelBinding binding(output, [&](ms::model::ControlModel& m, ms::ui::kit::DesignRect) { edited = &m; });
+    binding.set(0.1f);
+    require(gestures.values == 0, "kit binding writes nothing outside a gesture");
+    binding.begin(); binding.begin();
+    binding.set(0.25f); binding.set(0.5f);
+    binding.end(); binding.end();
+    require(gestures.starts == 1 && gestures.ends == 1 && gestures.values >= 2, "kit drag is one balanced host gesture");
+    require(std::abs(binding.normalised() - 0.5f) < .01f && binding.valueText() == output.displayText().toStdString(), "kit reads the model value and text");
+    binding.requestTextEdit({});
+    require(edited == &output, "kit typed-entry request reaches the host");
+    output.parameter().removeListener(&gestures);
+
+    set(processor, "reso_combLink", 1);
+    editor.showEnginePage(false);
+    ControlModelBinding linked(control(editor, "reso_c6Fb"));
+    Gestures linkedGestures;
+    control(editor, "reso_c6Fb").parameter().addListener(&linkedGestures);
+    linked.begin(); linked.set(0.9f); linked.end();
+    require(!linked.enabled() && linkedGestures.starts == 0 && linkedGestures.values == 0, "disabled model is inert through the kit");
+    control(editor, "reso_c6Fb").parameter().removeListener(&linkedGestures);
+
+    set(processor, "reso_scMode", 2);
+    editor.showEnginePage(false);
+    ControlModelBinding chord(control(editor, "reso_scType"));
+    const auto items = chord.choices();
+    require(!items.empty() && items.size() == control(editor, "reso_scType").choiceItems().size(), "kit sees the chord voicings");
+    chord.selectChoice(6);
+    require(processor.apvts.getRawParameterValue("reso_chordTable")->load() == 7 && chord.choiceIndex() == 6, "kit choice index maps to chord table id 107");
+    require(ControlModelBinding(control(editor, "reso_combMode")).label() == "STRING MODEL", "kit label is the model title");
+}
+#endif
 
 static void stateContract()
 {
@@ -239,9 +288,9 @@ static void adaptiveLayoutContract()
     DualResonatorEditor editor(processor);
     for (const auto* id : {"reso_combLink", "reso_stringLoop"})
         require(processor.apvts.getRawParameterValue(id)->load() == 1, "new instance enables Link and String Loop");
-    const auto detune = control(editor, "reso_detuneSens").getBounds();
+    const auto detune = control(editor, "reso_detuneSens").bounds();
     for (const auto* id : {"reso_combLink", "reso_stringLoop"})
-        require(control(editor, id).isVisible() && control(editor, id).getX() > detune.getRight(), "compact switches sit beside String detune");
+        require(control(editor, id).isVisible() && control(editor, id).bounds().x > detune.right(), "compact switches sit beside String detune");
     set(processor, "reso_combLink", 0); set(processor, "reso_stringLoop", 0);
     juce::MemoryBlock offState;
     processor.getStateInformation(offState);
@@ -251,9 +300,7 @@ static void adaptiveLayoutContract()
         && restored.apvts.getRawParameterValue("reso_stringLoop")->load() == 0, "explicit Off state survives new defaults");
 
     // The old parameter still addresses all three saved layouts in the host.
-    std::vector<ParameterControl*> controls;
-    collect(editor, controls);
-    for (const auto* component : controls)
+    for (const auto* component : editor.model().controls())
         require(component->parameterId() != "modal_subMode", "legacy model selector returned to the editor");
     require(processor.apvts.getRawParameterValue("modal_subMode")->load() == 0.0f,
             "new projects open in Modal");
@@ -274,7 +321,7 @@ static void adaptiveLayoutContract()
         for (const auto* id : {"modal_scMode", "modal_scRoot", "modal_scType"})
         {
             const auto resoId = juce::String(id).replace("modal_", "reso_");
-            require(control(editor, id).getBounds() == control(editor, resoId).getBounds(), "shared pitch layout language");
+            require(control(editor, id).bounds() == control(editor, resoId).bounds(), "shared pitch layout language");
         }
         for (const auto& ids : exclusive)
             for (const auto& id : ids)
@@ -296,10 +343,10 @@ static void adaptiveLayoutContract()
         require(before == after, "adaptive layout changed saved sound parameters");
     }
     set(processor, "modal_subMode", 0);
-    std::array<juce::Rectangle<int>, 4> fixedInput;
+    std::array<ms::model::Bounds, 4> fixedInput;
     const juce::StringArray inputIds {"modal_harmonics", "modal_excFiltMode", "modal_excFiltCut", "modal_excShelfGain"};
     editor.showSection(true, 0);
-    for (int index = 0; index < inputIds.size(); ++index) fixedInput[static_cast<size_t>(index)] = control(editor, inputIds[index]).getBounds();
+    for (int index = 0; index < inputIds.size(); ++index) fixedInput[static_cast<size_t>(index)] = control(editor, inputIds[index]).bounds();
     for (int model = 0; model < 3; ++model)
       for (int filter = 0; filter <= 6; ++filter)
     {
@@ -307,7 +354,7 @@ static void adaptiveLayoutContract()
         set(processor, "modal_excFiltMode", static_cast<float>(filter));
         editor.showSection(true, 0);
         for (int index = 0; index < inputIds.size(); ++index)
-            require(control(editor, inputIds[index]).isVisible() && control(editor, inputIds[index]).getBounds() == fixedInput[static_cast<size_t>(index)], "Drive/filter layout fixed across all models and filter modes");
+            require(control(editor, inputIds[index]).isVisible() && control(editor, inputIds[index]).bounds() == fixedInput[static_cast<size_t>(index)], "Drive/filter layout fixed across all models and filter modes");
         require(control(editor, "modal_excFiltCut").isEnabled() == (filter != 0), "cutoff enabled for active filter");
         require(control(editor, "modal_excShelfGain").isEnabled() == (filter == 6), "shelf gain enabled only for Hi Shelf");
     }
@@ -321,12 +368,12 @@ static void adaptiveLayoutContract()
     editor.showEnginePage(true);
     require(!control(editor, "modal_hardness").isEnabled(), "hardness needs hammer blend");
     editor.showSection(true, 0);
-    control(editor, "modal_modes").beginEdit();
+    view(editor, "modal_modes").beginEdit();
     set(processor, "modal_subMode", 3);
     // The same refresh path is used by the editor timer after host automation.
     editor.showEnginePage(true);
-    require(!control(editor, "modal_modes").isVisible()
-        && control(editor, "modal_modes").nativeEditorHandle() == nullptr, "model change closes hidden native editor");
+    require(!control(editor, "modal_modes").isVisible() && !view(editor, "modal_modes").isVisible()
+        && view(editor, "modal_modes").nativeEditorHandle() == nullptr, "model change closes hidden native editor");
 }
 
 static void audioContract()
@@ -373,21 +420,19 @@ static void screenshots(const juce::File& directory)
     require(directory.createDirectory().wasOk(), "create screenshot directory");
     DualResonatorProcessor processor;
     DualResonatorEditor editor(processor);
-    std::vector<ParameterControl*> controls;
-    collect(editor, controls);
+    const auto& controls = editor.model().controls();
     require(controls.size() == 88 && processor.getParameters().size() == 100, "88 editing surfaces, 100 compatible parameter IDs");
     for (auto* child : editor.getChildren()) require(dynamic_cast<juce::Viewport*>(child) == nullptr, "no scroll viewport");
     for (const auto* hidden : {"routing", "bridge", "bodyGain", "reso_crossFb", "reso_oct", "reso_chordTable", "modal_subMode"})
         for (auto* item : controls) require(item->parameterId() != hidden, "retired control still present");
     for (auto* item : controls) require(!item->parameterId().startsWith("reso_chInt"), "no per-string scale steps in product UI");
+    for (auto* item : controls) require(editor.viewFor(item->parameterId()) != nullptr, "every model control is rendered: " + item->parameterId());
     set(processor, "reso_scMode", 2); set(processor, "reso_chordTable", 0);
     std::set<juce::String> ids, reached;
     for (auto* item : controls)
     {
         require(ids.insert(item->parameterId()).second, "duplicate parameter editing surface");
-        auto* parameter = processor.apvts.getParameter(item->parameterId());
-        const auto help = dynamic_cast<juce::AudioParameterBool*>(parameter) != nullptr ? item->toggle().getTooltip()
-            : dynamic_cast<juce::AudioParameterChoice*>(parameter) != nullptr ? item->combo().getTooltip() : item->slider().getTooltip();
+        const auto help = item->tooltip();
         require(help.length() > 40 && !help.contains("Range:"), "missing functional tooltip: " + item->parameterId());
     }
     juce::Array<juce::var> captures;
@@ -410,27 +455,29 @@ static void screenshots(const juce::File& directory)
                         {
                             editor.selectString(string);
                             for (auto* item : controls)
-                                if (item->isVisible() && item->getParentComponent()->getComponentID() == "resoPage")
+                                if (item->isVisible() && item->pageId() == EditorModel::kResochordPage)
                                     reached.insert(item->parameterId());
                         }
                     editor.selectString(0);
                     if (section == 0)
                         for (auto* child : editor.getChildren())
                             if (auto* viewport = dynamic_cast<juce::Viewport*>(child)) viewport->setViewPosition(0, 0);
+                    const auto& editorModel = editor.model();
                     for (auto* item : controls)
                     {
-                        require(!item->getBounds().isEmpty(), "zero-size parameter control: " + item->parameterId());
-                        require(item->getParentComponent()->getLocalBounds().contains(item->getBounds()), "control outside page: " + item->parameterId());
-                        bool visible = true;
-                        for (auto* parent = static_cast<juce::Component*>(item); parent != &editor && parent != nullptr; parent = parent->getParentComponent())
-                            visible = visible && parent->isVisible();
-                        if (visible) reached.insert(item->parameterId());
+                        require(!item->bounds().isEmpty(), "zero-size parameter control: " + item->parameterId());
+                        require(editorModel.pageBounds(item->pageId()).contains(item->bounds()), "control outside page: " + item->parameterId());
+                        if (editorModel.isEffectivelyVisible(*item)) reached.insert(item->parameterId());
+                        // The JUCE view must agree with the model it renders.
+                        const auto* rendered = editor.viewFor(item->parameterId());
+                        require(rendered->isVisible() == item->isVisible() && rendered->isEnabled() == item->isEnabled()
+                                && rendered->getBounds() == juce::Rectangle<int>(item->bounds().x, item->bounds().y, item->bounds().w, item->bounds().h),
+                                "view out of sync with model: " + item->parameterId());
                     }
                     for (auto* item : controls)
                         for (auto* other : controls)
-                            if (item != other && item->isVisible() && other->isVisible()
-                                && item->getParentComponent() == other->getParentComponent())
-                                require(!item->getBounds().intersects(other->getBounds()), "overlapping controls: " + item->parameterId() + "/" + other->parameterId());
+                            if (item != other && item->isVisible() && other->isVisible() && item->pageId() == other->pageId())
+                                require(!item->bounds().intersects(other->bounds()), "overlapping controls: " + item->parameterId() + "/" + other->parameterId());
                     for (const float scale : {1.0f, 1.5f, 2.0f})
                     {
                         const auto name = juce::String(skin == 0 ? "graphite" : "porcelain") + "_" + (modal ? "modal" : "reso")
@@ -511,6 +558,9 @@ int main(int argc, char** argv)
     {
         juce::ScopedJuceInitialiser_GUI gui;
         editingContract();
+#if MS_ENABLE_VISAGE
+        kitBindingContract();
+#endif
         stateContract();
         adaptiveLayoutContract();
         audioContract();

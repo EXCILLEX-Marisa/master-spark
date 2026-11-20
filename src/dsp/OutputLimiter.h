@@ -12,6 +12,7 @@ public:
         reset();
     }
     void reset() noexcept { gain_ = 1.0f; }
+    float gain() const noexcept { return gain_; }   // current gain (1 = no reduction), for metering
     void processFrame(float* frame, int channels, bool enabled) noexcept
     {
         if (!enabled) { reset(); return; }
