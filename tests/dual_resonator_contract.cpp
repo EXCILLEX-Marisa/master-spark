@@ -201,6 +201,220 @@ void parallelContract()
                     require(maxError < 2.0e-5f, "parallel wet Blend and single dry path match original engines");
                 }
 }
+void globalExciterContract()
+{
+    const auto configure = [](DualResonatorProcessor& p, int source, int target, int articulation, float blend)
+    {
+        set(p, "blend", blend);
+        set(p, "mix", 1);
+        set(p, "modal_exciter", source != 0 ? 1 : 0);
+        set(p, "exciter_audio_when_midi", source == 1 ? 0 : 1);
+        set(p, "exciter_target", static_cast<float>(target));
+        set(p, "exciter_articulation", static_cast<float>(articulation));
+    };
+    const auto velocity = 0.75f;
+    constexpr int block = 256;
+    juce::AudioBuffer<float> audio(2, block);
+    juce::MidiBuffer midi;
+    for (int source = 0; source < 3; ++source)
+    for (int target = 0; target < 3; ++target)
+    for (int articulation = 0; articulation < 2; ++articulation)
+    for (bool withAudio : {false, true})
+    for (int engine = 0; engine < 2; ++engine)
+    {
+        DualResonatorProcessor processor;
+        configure(processor, source, target, articulation, static_cast<float>(1 - engine));
+        processor.prepareToPlay(48000, block);
+        float peak = 0;
+        for (int b = 0; b < 12; ++b)
+        {
+            audio.clear();
+            if (withAudio && b == 0)
+                for (int ch = 0; ch < 2; ++ch) audio.setSample(ch, 0, 0.12f);
+            if (b == 0) midi.addEvent(juce::MidiMessage::noteOn(1, 67, velocity), 97);
+            processor.processBlock(audio, midi);
+            if (!withAudio && b == 0) require(audio.getMagnitude(0, 97) == 0, "no wet signal before MIDI event");
+            peak = std::max(peak, audio.getMagnitude(0, block));
+        }
+        const bool expectSignal = (withAudio && source != 1) || (source != 0 && (target == 2 || target == engine));
+        require((peak > 1e-6f) == expectSignal, "global Source and Target matrix with and without audio input");
+    }
+    std::cout << "PASS: 72 source/target/articulation/input/engine combinations\n";
+
+    // Identical note-on events in distinct host blocks must produce the same force.
+    const auto render = [&](int blockSize, int mode, int note, bool pitched)
+    {
+        std::vector<float> signal;
+        DualResonatorProcessor processor;
+        configure(processor, 1, 0, mode, 1.0f);
+        set(processor, "modal_excPitch", pitched ? 1 : 0);
+        set(processor, "modal_decEnv", 0);
+        processor.prepareToPlay(48000, 127);
+        for (int from = 0; from < 4096; from += blockSize)
+        {
+            const int count = std::min(blockSize, 4096 - from);
+            juce::AudioBuffer<float> segment(2, count);
+            segment.clear();
+            for (int at : {582, 833, 1244})
+                if (at >= from && at < from + count)
+                    midi.addEvent(juce::MidiMessage::noteOn(1, note, velocity), at - from);
+            processor.processBlock(segment, midi);
+            signal.insert(signal.end(), segment.getReadPointer(0), segment.getReadPointer(0) + count);
+        }
+        return signal;
+    };
+    for (int mode : {0, 1})
+        require(render(127, mode, 64, false) == render(513, mode, 64, false),
+                "MIDI force is sample-accurate across host and work-buffer boundaries");
+    require(render(127, 0, 48, false) == render(127, 0, 72, false),
+            "an unpitched strike does not retune ModalSynth in Free");
+    require(render(127, 0, 48, true) != render(127, 0, 72, true),
+            "Pitched Pulse follows the trigger note even in Free");
+
+    // With no generated force, the pitch mode still changes fixed/noise-driven wet output.
+    const auto resochordTuning = [&](int pitchMode, int note)
+    {
+        DualResonatorProcessor processor;
+        configure(processor, 0, 0, 0, 0.0f);
+        set(processor, "reso_scMode", static_cast<float>(pitchMode));
+        processor.prepareToPlay(48000, block);
+        for (int b = 0; b < 50; ++b)
+        {
+            audio.clear();
+            if (b == 0)
+            {
+                for (int ch = 0; ch < 2; ++ch) audio.setSample(ch, 0, 0.12f);
+                midi.addEvent(juce::MidiMessage::noteOn(1, note, velocity), 97);
+            }
+            processor.processBlock(audio, midi);
+        }
+        return processor.getStringHz(0);
+    };
+    require(resochordTuning(0, 60) == resochordTuning(0, 72), "Resochord Free stays fixed on MIDI input");
+    require(resochordTuning(3, 60) != resochordTuning(3, 72), "Resochord MIDI pitch follows keys with Source Audio");
+
+    // Generator envelope and channel ownership are measured separately from natural engine tails.
+    ms::dsp::SustainExciter sustain;
+    sustain.prepare(48000);
+    sustain.noteOn(1, 60, 0.4f);
+    sustain.noteOn(2, 60, 0.6f);
+    sustain.noteOn(2, 60, 0.8f);
+    float maxForce = 0;
+    for (int i = 0; i < 480000; ++i) maxForce = std::max(maxForce, std::abs(sustain.next()));
+    require(maxForce <= 0.8f && maxForce > 0.05f, "ten seconds of held force is audible and bounded");
+    sustain.noteOff(2, 60);
+    float last = 0;
+    for (int i = 0; i < 3000; ++i) last = std::max(last, std::abs(sustain.next()));
+    require(last > 0.05f, "release on one channel leaves the other key held");
+    sustain.noteOff(1, 60);
+    for (int i = 0; i < 1920; ++i) (void) sustain.next();
+    require(sustain.next() == 0, "last note releases force completely at 40 ms");
+
+    DualResonatorProcessor held;
+    configure(held, 1, 2, 1, 0);
+    held.prepareToPlay(48000, block);
+    midi.addEvent(juce::MidiMessage::noteOn(1, 60, velocity), 0);
+    float lastReso = 0, lastModal = 0, peak = 0;
+    for (int b = 0; b < 1880; ++b)
+    {
+        if (b == 940) set(held, "blend", 1.0f);
+        audio.clear();
+        held.processBlock(audio, midi);
+        const float current = audio.getMagnitude(0, block);
+        require(std::isfinite(current), "sustained wet output is finite");
+        peak = std::max(peak, current);
+        if (b == 939) lastReso = current;
+        if (b == 1879) lastModal = current;
+    }
+    require(lastReso > 1e-5f && lastModal > 1e-5f && peak <= 1.0f,
+            "Both drives a sleeping engine on wake, and both engines remain audible at the end of a held note");
+    audio.clear();
+    held.processBlockBypassed(audio, midi);
+    held.reset();
+    audio.clear();
+    held.processBlock(audio, midi);
+    require(audio.getMagnitude(0, block) == 0, "Bypass and Clear discard held excitation and tails");
+
+    // Freeze bypasses incoming force for all current and restored Modal models.
+    for (int model : {0, 1, 2})
+    {
+        DualResonatorProcessor frozen;
+        configure(frozen, 1, 0, 1, 1);
+        set(frozen, "modal_subMode", static_cast<float>(model));
+        set(frozen, "modal_freeze", 1);
+        frozen.prepareToPlay(48000, block);
+        midi.addEvent(juce::MidiMessage::noteOn(1, 60, velocity), 0);
+        audio.clear();
+        frozen.processBlock(audio, midi);
+        require(audio.getMagnitude(0, block) == 0, "Freeze blocks internal excitation in all Modal branches");
+    }
+
+    for (float blend : {0.0f, 0.5f, 1.0f})
+        for (float level : {0.25f, 0.5f, 1.0f})
+        {
+            DualResonatorProcessor calibration;
+            configure(calibration, 2, 2, 1, blend);
+            set(calibration, "reso_outGuard", 0);
+            calibration.prepareToPlay(48000, block);
+            midi.addEvent(juce::MidiMessage::noteOn(1, 67, level), 53);
+            float measure = 0, max = 0;
+            constexpr int blocks = 180, tail = 60;
+            for (int b = 0; b < blocks; ++b)
+            {
+                for (int ch = 0; ch < 2; ++ch)
+                    for (int sample = 0; sample < block; ++sample)
+                    {
+                        const float time = static_cast<float>(b * block + sample) / 48000.0f;
+                        audio.setSample(ch, sample, 0.05f * std::sin(time * 1382.3008f));
+                    }
+                calibration.processBlock(audio, midi);
+                max = std::max(max, audio.getMagnitude(0, block));
+                if (b >= blocks - tail)
+                {
+                    const float rms = audio.getRMSLevel(0, 0, block);
+                    measure += rms * rms;
+                }
+            }
+            const float rms = std::sqrt(measure / static_cast<float>(tail));
+            std::cout << "Exciter calibration: blend=" << blend << " velocity=" << level
+                      << " rms=" << rms << " peak=" << max << '\n';
+            require(std::isfinite(rms) && rms > 1e-5f && max < 1.0f, "calibration grid stays audible and below full scale with limiter off");
+        }
+
+    // MIDI-only still leaves the original audio available to the global dry mix.
+    DualResonatorProcessor dry;
+    configure(dry, 1, 2, 1, 0.5f);
+    set(dry, "mix", 0);
+    dry.prepareToPlay(48000, block);
+    audio.clear();
+    for (int ch = 0; ch < 2; ++ch) audio.setSample(ch, 37, 0.125f);
+    dry.processBlock(audio, midi);
+    require(audio.getSample(1, 37) == 0.125f, "Source only gates the wet path");
+
+    // Load a Rev 03 state into an instance whose newer parameters have changed.
+    juce::MemoryBlock latest, legacy, roundTrip;
+    dry.getStateInformation(latest);
+    auto xml = juce::AudioProcessor::getXmlFromBinary(latest.getData(), static_cast<int>(latest.getSize()));
+    auto state = juce::ValueTree::fromXml(*xml);
+    for (auto id : {"exciter_audio_when_midi", "exciter_target", "exciter_articulation"})
+        state.removeChild(state.getChildWithProperty("id", id), nullptr);
+    state.setProperty("dspRevision", 12, nullptr);
+    juce::AudioProcessor::copyXmlToBinary(*state.createXml(), legacy);
+    dry.setStateInformation(legacy.getData(), static_cast<int>(legacy.getSize()));
+    const auto value = [&](const char* id) { return dry.apvts.getRawParameterValue(id)->load(); };
+    require(value("modal_exciter") == 1 && value("exciter_audio_when_midi") == 1
+            && value("exciter_target") == 0 && value("exciter_articulation") == 0, "legacy on migrates to Audio + MIDI, ModalSynth, Strike");
+    dry.setStateInformation(latest.getData(), static_cast<int>(latest.getSize()));
+    dry.getStateInformation(roundTrip);
+    require(value("modal_exciter") == 1 && value("exciter_audio_when_midi") == 0
+            && value("exciter_target") == 2 && value("exciter_articulation") == 1, "new excitation settings round-trip");
+    dry.setStateInformation(legacy.getData(), static_cast<int>(legacy.getSize()));
+    set(dry, "modal_exciter", 0);
+    require(value("modal_exciter") == 0 && value("exciter_audio_when_midi") == 1, "existing host automation returns legacy-on source to Audio");
+
+    std::cout << "PASS: excitation timing, pitch separation, held notes, engine wake, dry path and legacy state\n";
+}
+
 void midiAndHiddenEngines()
 {
     DualResonatorProcessor hiddenModal;
@@ -495,7 +709,7 @@ void multiBodyContract()
 int main(int argc, char** argv)
 {
     juce::ScopedJuceInitialiser_GUI gui;
-    linkedLevelsContract(); parallelContract(); modeEngineEquivalenceContract(); modelPerformanceProbe(); multiBodyContract(); midiAndHiddenEngines(); stateContract(); realtimeAndBypass();
+    linkedLevelsContract(); parallelContract(); modeEngineEquivalenceContract(); modelPerformanceProbe(); multiBodyContract(); globalExciterContract(); midiAndHiddenEngines(); stateContract(); realtimeAndBypass();
     DualResonatorProcessor p;
     require(p.getLatencySamples() == 0 && p.acceptsMidi() && !p.producesMidi(), "combined host contract");
     // Tail sizing: 60 s floor (ModalSynth Freeze regime), tracks the loudest

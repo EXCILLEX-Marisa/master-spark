@@ -9,9 +9,8 @@
 #include <atomic>
 #include <cmath>
 
-/** One plugin owns both engines. They receive the same input and MIDI, and
-    always keep running, even at a Blend endpoint. APVTS owns parameters;
-    cached atomic pointers are non-owning and stable for this object's lifetime. */
+/** Parallel resonators with shared excitation and independent MIDI tuning.
+    APVTS owns the cached parameter values. Engine endpoints can sleep. */
 class DualResonatorProcessor final : public juce::AudioProcessor
 {
 public:
@@ -117,7 +116,26 @@ private:
     juce::AudioProcessLoadMeasurer loadMeasurer_;
     void publishTelemetry(const juce::AudioBuffer<float>&, const juce::MidiBuffer&, int channels, float minLimiterGain) noexcept;
     juce::AudioBuffer<float> resochordWet_, modalWet_;
-    juce::MidiBuffer resochordMidi_, modalMidi_;
+    enum class ExciterTarget { ModalSynth, Resochord, Both };
+    struct Excitation
+    {
+        std::atomic<float>* midi = nullptr;
+        std::atomic<float>* audioWithMidi = nullptr;
+        std::atomic<float>* target = nullptr;
+        std::atomic<float>* articulation = nullptr;
+        std::atomic<float>* pitched = nullptr;
+        std::atomic<float>* hammer = nullptr;
+        std::atomic<float>* hardness = nullptr;
+        ms::dsp::StrikeExciter strike;
+        ms::dsp::SustainExciter sustain;
+        juce::AudioBuffer<float> force;
+        juce::SmoothedValue<float> toResochord {0}, toModal {0};
+        bool midiActive = false, sustaining = false;
+        void prepare(double rate, int capacity);
+        void reset() noexcept;
+        void render(const juce::MidiBuffer&, int start, int count, bool driveResochord, bool driveModal);
+    };
+    Excitation excitation_;
     juce::SmoothedValue<float> blend_ { 0.5f }, mix_ { 0.5f };
     juce::SmoothedValue<float> outputGain_ { 1.0f }, bypassMix_ { 1.0f };
     int capacity_ = 0;

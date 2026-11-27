@@ -17,6 +17,7 @@ public:
     static constexpr const char* kEditorPage = "editor";      // global controls, editor coordinates
     static constexpr const char* kResochordPage = "resoPage";  // page-local coordinates
     static constexpr const char* kModalPage = "modalPage";
+    static constexpr const char* kMasterPage = "masterPage";
     static constexpr int kEditorWidth = 1080, kEditorHeight = 720;
     static constexpr int kPageX = 12, kPageY = 96, kPageWidth = 1056, kPageHeight = 530;
 
@@ -34,19 +35,12 @@ public:
 
     // ---- navigation (never writes a parameter) -----------------------------------------
     void showEnginePage(bool modal);
-    void showMasterPage() noexcept { visagePage_ = ui::Page::Master; }
+    void showMasterPage() noexcept { visagePage_ = ui::Page::Master; ++revision_; }
     ui::Page visagePage() const noexcept { return visagePage_; }
-    void showSection(bool modal, int section);    // Resochord has one section; out-of-range is clamped
     void selectString(int string);
-    bool showingModal() const noexcept { return showingModal_; }
-    int modalSection() const noexcept { return section_; }
+    bool showingModal() const noexcept { return visagePage_ == ui::Page::Modal; }
     int selectedString() const noexcept { return selectedString_; }
     int modalModel() const noexcept { return modalModel_; }
-    bool isModalMidiControl(const juce::String& id) const;
-    // The Visage pages share the fallback editor’s model and enable rules.
-    bool modalControlAvailable(const juce::String& id) const;
-    bool modalControlEnabled(const juce::String& id) const;
-
     // ---- geometry -------------------------------------------------------------------------
     Bounds pageBounds(const juce::String& pageId) const;   // local bounds of the page itself
     bool isPageShown(const juce::String& pageId) const;
@@ -64,6 +58,7 @@ private:
     void layoutGlobal();
     void layoutResochord();
     void layoutModal();
+    void layoutExciter();
     float raw(const char* id) const;
 
     juce::AudioProcessorValueTreeState& state_;
@@ -73,11 +68,10 @@ private:
     std::vector<ControlModel*> resoPrimary_, resoColors_, modalPrimary_;
     std::array<std::array<ControlModel*, 6>, 6> strings_ {};
     std::map<juce::String, ControlModel*> modal_;
-    bool showingModal_ = false;
+    std::array<ControlModel*, 6> exciter_ {};
     ui::Page visagePage_ = ui::Page::Resochord;
-    int section_ = 0, selectedString_ = 0;
+    int selectedString_ = 0;
     int modalModel_ = -1, modalFilter_ = -1;
-    bool midiEnabled_ = false, hammerEnabled_ = false;
     int revision_ = 0;
 };
 }

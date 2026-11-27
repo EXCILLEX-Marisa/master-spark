@@ -179,12 +179,15 @@ void masterPage(KitContext& ctx)
 {
     using ms::ui::Page;
     StaticBinding blend("Blend", 0.38f), mix("Dry / Wet", 0.5f), output("Output", 2.0f / 3, "0.0 dB"),
-        limiter("Limiter", 1), bypass("Bypass", 0), exciter("Exciter", 0), pitch("Pitched Pulse", 0), hammer("Hammer", 0.4f),
-        hardness("Hardness", 0.5f), brightness("Vel → Bright", 0.2f);
+        limiter("Limiter", 1), bypass("Bypass", 0), source("Source", 0), target("Target", 0),
+        articulation("Articulation", 0), pitch("Pitched Pulse", 0), hammer("Hammer", 0.4f), hardness("Hardness", 0.5f);
     output.withRange(-24, 12);
+    source.withChoices({ "Audio", "MIDI", "Audio + MIDI" }, 0);
+    target.withChoices({ "ModalSynth", "Resochord", "Both" }, 0);
+    articulation.withChoices({ "Strike", "Sustain" }, 0);
     const std::map<std::string, Binding*> midi {
-        { "modal_exciter", &exciter }, { "modal_excPitch", &pitch }, { "modal_hammer", &hammer },
-        { "modal_hardness", &hardness }, { "modal_velBright", &brightness }
+        { "modal_exciter", &source }, { "exciter_target", &target }, { "exciter_articulation", &articulation },
+        { "modal_excPitch", &pitch }, { "modal_hammer", &hammer }, { "modal_hardness", &hardness }
     };
     Page requested = Page::Modal;
     ms::ui::ShellRoot root(ctx, { &blend, &mix, &output, &limiter, &bypass,
@@ -208,14 +211,14 @@ void masterPage(KitContext& ctx)
     info.page = requested;
     root.setInfo(info);
     check(root.hit(180, 543) == nullptr && root.hit(272, 695) == nullptr, "Master routes and blend-free footer have no hit target");
-    press(390, 453);
-    press(550, 453);
+    press(648, 467);
+    press(391, 550);
     press(748, 641);
     press(908, 641);
-    check(exciter.sets == 1 && pitch.sets == 1 && limiter.sets == 1 && bypass.sets == 1,
+    check(source.choiceIndex() == 2 && source.selections == 1 && pitch.sets == 1 && limiter.sets == 1 && bypass.sets == 1,
           "Master toggles send exactly one write to each existing binding");
     auto* ring = press(540, 250);
-    auto* hard = press(540, 596);
+    auto* hard = press(668, 596);
     check(ring != nullptr && hard != nullptr && blend.begins == 1 && hardness.begins == 1, "Master ring and MIDI arc begin gestures");
     info.page = Page::Resochord;
     root.setInfo(info);

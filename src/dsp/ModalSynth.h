@@ -1,5 +1,6 @@
 #pragma once
 #include "ModalPresetData.h"
+#include "MidiExciter.h"
 
 #include "EffectProcessor.h"
 #include "GridMembrane.h"
@@ -105,6 +106,9 @@ public:
     void process(juce::AudioBuffer<float>& buffer,
                  juce::MidiBuffer& midiMessages,
                  const juce::AudioBuffer<float>* sidechainBuffer = nullptr) override;
+    // The combined product renders its excitation once and supplies this segment's samples.
+    void processWithExcitation(juce::AudioBuffer<float>&, const juce::MidiBuffer&, int midiOffset,
+                               const float* excitation);
     int getLatencySamples() const override { return 0; }
 
     // ========================================================================
@@ -262,6 +266,8 @@ public:
     void resetMidiState() noexcept;
 
 private:
+    void processInput(juce::AudioBuffer<float>&, const juce::MidiBuffer&, int midiOffset,
+                      const float* excitation, bool useStandaloneExciter);
     static constexpr int MAX_MODES = 32;      // 绝对上限，用于预分配（0.6.4 起 Modes 参数上限同步 32，省 CPU）
     static constexpr int PRESET_MODES = ms::modal::presetModes;    // 预设数据中定义的模态数量（0.6.4 起解析延拓到 32 项）
     static constexpr int NUM_CHANNELS = 2;
@@ -354,10 +360,7 @@ private:
     // Issue 5: Internal Exciter（Spec G Issue 3: 改为纯脉冲激励）
     bool exciterEnabled = false;
     bool exciterMidiPitch = false;
-    float exciterPhase = 0.0f;
-    float exciterAmplitude = 0.0f;
-    float exciterDecayRate = 0.999f;
-    float exciterSinePhase = 0.0f;
+    ms::dsp::StrikeExciter standaloneStrike_;
 
     // Issue 8: Harmonic Enhancer
     float harmonicEnhance = 0.0f;
@@ -389,9 +392,6 @@ private:
     // 0.6.0: Hertz 物理锤状态（单激励器，无 per-voice 分配）
     float hammerBlend = 0.0f;
     float hammerHardness = 0.5f;
-    float hammerX = 0.0f;
-    float hammerV = 0.0f;
-    bool hammerContact = false;
 
     // Round 7 Issue 4: 保存激励滤波器处理前的原始输入，供 dry/wet 混合使用
     // 否则 dryWet=0 时 dry 信号也会被 exc filter 染色

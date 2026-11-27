@@ -2,7 +2,7 @@
 
 namespace
 {
-enum Index : size_t { mFreq, mDecay, mShape, mMat, mSubMode, mPipe, mBright, mSpread, mModes, mDryWet, mExcite, mListen, mInharm, mTension, mDecEnv, mVelBright, mExciter, mExcPitch, mHarmonics, mExcFiltMode, mExcFiltCut, mExcShelfGain, mFreeze, mStretch, mStereo, mHammer, mHardness, mHitY, scMode, scRoot, scType };
+enum Index : size_t { mFreq, mDecay, mShape, mMat, mSubMode, mPipe, mBright, mSpread, mModes, mDryWet, mExcite, mListen, mInharm, mTension, mDecEnv, mVelBright, mHarmonics, mExcFiltMode, mExcFiltCut, mExcShelfGain, mFreeze, mStretch, mStereo, mHitY, scMode, scRoot, scType };
 static void addModalSynthParams(
     std::vector<std::unique_ptr<juce::RangedAudioParameter>>& params,
     const juce::String& prefix)
@@ -201,8 +201,6 @@ void DualResonatorProcessor::cacheModalParameters()
     modalParameters_[mTension] = apvts.getRawParameterValue("modal_tension");
     modalParameters_[mDecEnv] = apvts.getRawParameterValue("modal_decEnv");
     modalParameters_[mVelBright] = apvts.getRawParameterValue("modal_velBright");
-    modalParameters_[mExciter] = apvts.getRawParameterValue("modal_exciter");
-    modalParameters_[mExcPitch] = apvts.getRawParameterValue("modal_excPitch");
     modalParameters_[mHarmonics] = apvts.getRawParameterValue("modal_harmonics");
     modalParameters_[mExcFiltMode] = apvts.getRawParameterValue("modal_excFiltMode");
     modalParameters_[mExcFiltCut] = apvts.getRawParameterValue("modal_excFiltCut");
@@ -210,8 +208,6 @@ void DualResonatorProcessor::cacheModalParameters()
     modalParameters_[mFreeze] = apvts.getRawParameterValue("modal_freeze");
     modalParameters_[mStretch] = apvts.getRawParameterValue("modal_stretch");
     modalParameters_[mStereo] = apvts.getRawParameterValue("modal_stereo");
-    modalParameters_[mHammer] = apvts.getRawParameterValue("modal_hammer");
-    modalParameters_[mHardness] = apvts.getRawParameterValue("modal_hardness");
     modalParameters_[mHitY] = apvts.getRawParameterValue("modal_hitY");
     modalParameters_[scMode] = apvts.getRawParameterValue("modal_scMode");
     modalParameters_[scRoot] = apvts.getRawParameterValue("modal_scRoot");
@@ -237,16 +233,12 @@ void DualResonatorProcessor::syncModalParameters()
     modal_.setTension(modalValue(mTension));
     modal_.setStretch(modalValue(mStretch));
     modal_.setStereoWidth(modalValue(mStereo));
-    modal_.setHammer(modalValue(mHammer));
-    modal_.setHammerHardness(modalValue(mHardness));
     modal_.setMembraneHitY(modalValue(mHitY));
     modal_.setDecayEnvelope(modalValue(mDecEnv));
     modal_.setScaleMode(static_cast<int>(modalValue(scMode)));
     modal_.setScaleRoot(static_cast<int>(modalValue(scRoot)));
     modal_.setScaleType(static_cast<int>(modalValue(scType)));
     modal_.setVelocityToBrightness(modalValue(mVelBright));
-    modal_.setExciterEnabled(modalValue(mExciter) > 0.5f);
-    modal_.setExciterMidiPitch(modalValue(mExcPitch) > 0.5f);
     modal_.setHarmonicEnhance(modalValue(mHarmonics));
     modal_.setExcitationFilterMode(static_cast<int>(modalValue(mExcFiltMode)));
     modal_.setExcitationFilterCutoff(modalValue(mExcFiltCut));

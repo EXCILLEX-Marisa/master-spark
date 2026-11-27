@@ -119,7 +119,7 @@ static void editingContract()
     set(processor, "reso_scMode", 2.0f);
     require(control(editor, "reso_scMode").selectedChoiceText() == "Chord", "Resochord scale semantics");
     set(processor, "routing", 1.0f);
-    editor.showSection(false, 3);
+    editor.showEnginePage(false);
     require(control(editor, "blend").isEnabled(), "retired routing cannot disable Blend");
     set(processor, "routing", 0.0f);
     editor.showEnginePage(false);
@@ -177,7 +177,7 @@ static void editingContract()
     outputView.cancelEdit(); outputView.beginEdit(); dispatch();
     require(outputView.nativeEditorHandle() != nullptr, "stale native callback cannot cancel reopened edit");
     outputView.cancelEdit();
-    editor.showSection(true, 0);
+    editor.showEnginePage(true);
     auto& modes = view(editor, "modal_modes");
     modes.beginEdit();
     require(modes.nativeEditorHandle() != nullptr, "native detail editor opened");
@@ -190,8 +190,8 @@ static void editingContract()
     set(processor, "modal_subMode", 0);
     dispatch();
     modes.beginEdit();
-    editor.showSection(true, 1);
-    require(modes.nativeEditorHandle() == nullptr, "hidden detail closes its native input");
+    editor.showMasterPage();
+    require(modes.nativeEditorHandle() == nullptr, "page switch closes the hidden native input");
     editor.removeFromDesktop();
 #endif
 }
@@ -241,7 +241,7 @@ static void kitBindingContract()
     require(ControlModelBinding(control(editor, "reso_combMode")).label() == "String model", "kit label is the model title");
 
     const auto modal = [&editor](const char* id) { return ControlModelBinding(control(editor, id), {}, {}, &editor.model()); };
-    editor.showSection(true, 0);
+    editor.showEnginePage(true);
     auto filter = modal("modal_excFiltMode");
     auto cutoff = modal("modal_excFiltCut");
     auto shelf = modal("modal_excShelfGain");
@@ -254,28 +254,39 @@ static void kitBindingContract()
     filter.selectChoice(6);
     editor.model().refreshContext();
     require(cutoff.enabled() && shelf.enabled(), "Visage enables cutoff and shelf after selecting Hi Shelf");
-    editor.showSection(true, 1);
-    require(cutoff.enabled() && !hardness.enabled(), "Visage ignores the JUCE fallback's section selection");
+    require(cutoff.enabled() && !hardness.enabled(), "the engines and Master have separate interactive pages");
     juce::MemoryBlock before, after;
     processor.getPresetInformation(before);
-    editor.model().showMasterPage();
+    editor.showMasterPage();
     processor.getPresetInformation(after);
     require(before == after && !cutoff.enabled(), "Master is navigation only and cannot edit hidden engine controls");
     auto pitchedPulse = modal("modal_excPitch");
     auto velBright = modal("modal_velBright");
+    auto source = modal("modal_exciter");
+    auto target = modal("exciter_target");
+    auto articulation = modal("exciter_articulation");
+    require(source.choices() == std::vector<std::string>({ "Audio", "MIDI", "Audio + MIDI" }), "three excitation sources");
     for (const int pitchMode : { 0, 3 })
-        for (const bool exciter : { false, true })
+        for (int i = 0; i < 3; ++i)
         {
             set(processor, "modal_scMode", static_cast<float>(pitchMode));
-            set(processor, "modal_exciter", exciter ? 1.0f : 0.0f);
+            source.selectChoice(i);
+            set(processor, "exciter_articulation", 0);
             set(processor, "modal_hammer", 0.0f);
             editor.model().refreshContext();
-            require(pitchedPulse.enabled() == exciter && hammer.enabled() == exciter && !hardness.enabled() && velBright.enabled(),
-                    "Master preserves the old UI dependencies with and without MIDI pitch mode");
+            const bool midi = i != 0;
+            require(source.choiceIndex() == i && target.enabled() == midi && articulation.enabled() == midi
+                    && pitchedPulse.enabled() == midi && hammer.enabled() == midi && !hardness.enabled()
+                    && !velBright.enabled(), "strike enablement follows Source independently of Pitch");
             set(processor, "modal_hammer", 0.5f);
             editor.model().refreshContext();
-            require(hardness.enabled() == exciter, "Hardness requires the exciter and a nonzero hammer");
+            require(hardness.enabled() == midi, "Hardness requires a nonzero hammer");
+            set(processor, "exciter_articulation", 1);
+            editor.model().refreshContext();
+            require(!pitchedPulse.enabled() && !hammer.enabled() && !hardness.enabled(), "Sustain disables strike controls");
         }
+    set(processor, "exciter_articulation", 0);
+    editor.model().refreshContext();
     for (int model = 0; model < 3; ++model)
     {
         set(processor, "modal_subMode", static_cast<float>(model));
@@ -354,7 +365,7 @@ static void stateContract()
     first.getPresetInformation(before);
     const auto secondColors = secondEditor.palette();
     firstEditor.setSkin(1);
-    firstEditor.showSection(true, 2);
+    firstEditor.showMasterPage();
     firstEditor.setSize(1500, 1000);
     require(firstEditor.getWidth() == 1080 && firstEditor.getHeight() == 720 && !firstEditor.isResizable(), "fixed editor rejects host resize");
     first.getPresetInformation(after);
@@ -423,7 +434,7 @@ static void adaptiveLayoutContract()
         set(processor, "modal_hammer", .5f);
         juce::MemoryBlock before, after;
         processor.getPresetInformation(before);
-        editor.showSection(true, 0);
+        editor.showEnginePage(true);
         for (const auto* id : {"modal_scMode", "modal_scRoot", "modal_scType"})
         {
             const auto resoId = juce::String(id).replace("modal_", "reso_");
@@ -439,26 +450,29 @@ static void adaptiveLayoutContract()
         require(control(editor, "modal_spread").isVisible() == (model < 2), "Spread only in Modal/Strings");
         for (const auto* id : {"modal_excite", "modal_listen"})
             require(control(editor, id).isVisible() == (model == 0 || model == 2), "positions only in body models");
-        require(!control(editor, "modal_hammer").isVisible(), "MIDI controls stay together on their page");
-        editor.showSection(true, 1);
+        require(!editor.model().isEffectivelyVisible(control(editor, "modal_hammer")), "global Exciter controls are off the Modal page");
+        require(editor.model().isEffectivelyVisible(control(editor, "modal_velBright")) == (model == 0),
+                "velocity brightness belongs to the Modal body");
+        editor.showMasterPage();
         for (const auto* id : {"modal_exciter", "modal_excPitch", "modal_hammer", "modal_hardness"})
             require(control(editor, id).isVisible() && control(editor, id).isEnabled(), "MIDI control grouped and available");
         require(control(editor, "modal_velBright").isVisible() == (model == 0), "velocity brightness is Modal-only");
-        require(!control(editor, "modal_decay").isVisible() && !control(editor, "modal_excFiltMode").isVisible(), "Sound controls stay on Sound page");
+        require(!editor.model().isEffectivelyVisible(control(editor, "modal_decay"))
+                && !editor.model().isEffectivelyVisible(control(editor, "modal_excFiltMode")), "Sound controls stay on ModalSynth");
         processor.getPresetInformation(after);
         require(before == after, "adaptive layout changed saved sound parameters");
     }
     set(processor, "modal_subMode", 0);
     std::array<ms::model::Bounds, 4> fixedInput;
     const juce::StringArray inputIds {"modal_harmonics", "modal_excFiltMode", "modal_excFiltCut", "modal_excShelfGain"};
-    editor.showSection(true, 0);
+    editor.showEnginePage(true);
     for (int index = 0; index < inputIds.size(); ++index) fixedInput[static_cast<size_t>(index)] = control(editor, inputIds[index]).bounds();
     for (int model = 0; model < 3; ++model)
       for (int filter = 0; filter <= 6; ++filter)
     {
         set(processor, "modal_subMode", static_cast<float>(model));
         set(processor, "modal_excFiltMode", static_cast<float>(filter));
-        editor.showSection(true, 0);
+        editor.showEnginePage(true);
         for (int index = 0; index < inputIds.size(); ++index)
             require(control(editor, inputIds[index]).isVisible() && control(editor, inputIds[index]).bounds() == fixedInput[static_cast<size_t>(index)], "Drive/filter layout fixed across all models and filter modes");
         require(control(editor, "modal_excFiltCut").isEnabled() == (filter != 0), "cutoff enabled for active filter");
@@ -466,14 +480,14 @@ static void adaptiveLayoutContract()
     }
     set(processor, "modal_subMode", 0);
     set(processor, "modal_exciter", 0);
-    editor.showSection(true, 1);
+    editor.showMasterPage();
     for (const auto* id : {"modal_excPitch", "modal_hammer", "modal_hardness"})
         require(!control(editor, id).isEnabled(), "exciter-off dependency");
     require(control(editor, "modal_velBright").isEnabled(), "velocity brightness works independently of exciter");
     set(processor, "modal_exciter", 1); set(processor, "modal_hammer", 0);
     editor.showEnginePage(true);
     require(!control(editor, "modal_hardness").isEnabled(), "hardness needs hammer blend");
-    editor.showSection(true, 0);
+    editor.showEnginePage(true);
     view(editor, "modal_modes").beginEdit();
     set(processor, "modal_subMode", 3);
     // The same refresh path is used by the editor timer after host automation.
@@ -502,9 +516,9 @@ static void audioContract()
             if (block % 16 == 0)
             {
                 editor.setSkin((block / 16) % 2);
-                editor.showSection((block / 16) % 2 != 0, (block / 16) % 4);
+                editor.showEnginePage((block / 16) % 2 != 0);
                 editor.selectString((block / 16) % 6);
-                if (block % 32 == 0) editor.model().showMasterPage();
+                if (block % 32 == 0) editor.showMasterPage();
                 editor.setSize(block % 32 ? 760 : 1120, block % 32 ? 640 : 880);
             }
             juce::AudioBuffer<float> actual(2, 256), expected(2, 256);
@@ -531,7 +545,7 @@ static void screenshots(const juce::File& directory)
     DualResonatorProcessor processor;
     DualResonatorEditor editor(processor);
     const auto& controls = editor.model().controls();
-    require(controls.size() == 88 && processor.getParameters().size() == 100, "88 editing surfaces, 100 compatible parameter IDs");
+    require(controls.size() == 90 && processor.getParameters().size() == 103, "90 editing surfaces, 103 parameter IDs");
     for (auto* child : editor.getChildren()) require(dynamic_cast<juce::Viewport*>(child) == nullptr, "no scroll viewport");
     for (const auto* hidden : {"routing", "bridge", "bodyGain", "reso_crossFb", "reso_oct", "reso_chordTable", "modal_subMode"})
         for (auto* item : controls) require(item->parameterId() != hidden, "retired control still present");
@@ -548,19 +562,22 @@ static void screenshots(const juce::File& directory)
     juce::Array<juce::var> captures;
     for (const int skin : {0, 1})
         for (const auto size : {juce::Point<int>(1080, 720)})
-            for (const bool modal : {false, true})
-                for (int variant = 0; variant < (modal ? 6 : 1); ++variant)
+            for (const auto page : {ms::ui::Page::Resochord, ms::ui::Page::Modal, ms::ui::Page::Master})
+                for (int variant = 0; variant < (page == ms::ui::Page::Resochord ? 1 : 3); ++variant)
                 {
-                    const int section = modal ? variant % 2 : 0;
-                    const int model = modal ? variant / 2 : 0;
+                    const bool modal = page == ms::ui::Page::Modal;
+                    const bool master = page == ms::ui::Page::Master;
+                    const int model = modal ? variant : 0;
                     set(processor, "modal_subMode", static_cast<float>(model));
                     set(processor, "modal_excFiltMode", 6);
-                    set(processor, "modal_exciter", 1);
+                    set(processor, "modal_exciter", !master || variant > 0 ? 1.0f : 0.0f);
+                    set(processor, "exciter_articulation", master && variant == 2 ? 1.0f : 0.0f);
                     set(processor, "modal_hammer", .5f);
                     editor.setSkin(skin);
                     editor.setSize(size.x, size.y);
-                    editor.showSection(modal, section);
-                    if (!modal)
+                    if (master) editor.showMasterPage();
+                    else editor.showEnginePage(modal);
+                    if (page == ms::ui::Page::Resochord)
                         for (int string = 0; string < 6; ++string)
                         {
                             editor.selectString(string);
@@ -569,9 +586,6 @@ static void screenshots(const juce::File& directory)
                                     reached.insert(item->parameterId());
                         }
                     editor.selectString(0);
-                    if (section == 0)
-                        for (auto* child : editor.getChildren())
-                            if (auto* viewport = dynamic_cast<juce::Viewport*>(child)) viewport->setViewPosition(0, 0);
                     const auto& editorModel = editor.model();
                     for (auto* item : controls)
                     {
@@ -590,8 +604,8 @@ static void screenshots(const juce::File& directory)
                                 require(!item->bounds().intersects(other->bounds()), "overlapping controls: " + item->parameterId() + "/" + other->parameterId());
                     for (const float scale : {1.0f, 1.5f, 2.0f})
                     {
-                        const auto name = juce::String(skin == 0 ? "graphite" : "porcelain") + "_" + (modal ? "modal" : "reso")
-                            + "_" + juce::String(model) + "_" + juce::String(section) + "_" + juce::String(size.x) + "x" + juce::String(size.y)
+                        const auto name = juce::String(skin == 0 ? "graphite" : "porcelain") + "_" + (master ? "master" : modal ? "modal" : "reso")
+                            + "_" + juce::String(model) + "_" + juce::String(variant) + "_" + juce::String(size.x) + "x" + juce::String(size.y)
                             + "_" + juce::String(juce::roundToInt(scale * 100)) + ".png";
                         const double started = juce::Time::getMillisecondCounterHiRes();
                         auto image = editor.createComponentSnapshot(editor.getLocalBounds(), true, scale, juce::SoftwareImageType{});
@@ -618,7 +632,7 @@ static void screenshots(const juce::File& directory)
         set(processor, "reso_scMode", 1);
         set(processor, "modal_subMode", 0);
         set(processor, "modal_excFiltMode", 0);
-        editor.showSection(modal, 0);
+        editor.showEnginePage(modal);
         for (const float scale : {1.0f, 1.5f, 2.0f})
         {
             const auto name = juce::String(skin == 0 ? "graphite" : "porcelain")
@@ -659,7 +673,7 @@ static void screenshots(const juce::File& directory)
     }
     require(directory.getChildFile("parameters.json").replaceWithText(juce::JSON::toString(parameters)), "parameter manifest");
     require(directory.getChildFile("captures.json").replaceWithText(juce::JSON::toString(captures)), "capture manifest");
-    std::cout << "PASS: 54 fixed-size snapshots, 88 unique controls reachable, 100 stable parameter identities\n";
+    std::cout << "PASS: 54 fixed-size snapshots, 90 unique controls reachable, 103 parameter identities\n";
 }
 
 int main(int argc, char** argv)

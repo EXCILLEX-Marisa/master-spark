@@ -20,7 +20,7 @@ public:
     void resized() override;
     void visibilityChanged() override;
     void showEnginePage(bool modal);
-    void showSection(bool modal, int section);
+    void showMasterPage();
     void selectString(int string);
     int selectedString() const noexcept;
     void setSkin(int skin);
@@ -56,9 +56,9 @@ private:
     ResonatorLookAndFeel lookAndFeel_;
     std::unique_ptr<juce::TooltipWindow> tooltips_;
     juce::TextButton resetButton_ {"Reset"}, loadButton_ {"Load"}, saveButton_ {"Save"}, settingsButton_ {"Settings"};
-    juce::TextButton resochordTab_ {"Resochord"}, modalTab_ {"ModalSynth"};
+    juce::TextButton masterTab_ {"Master Play"}, resochordTab_ {"Resochord"}, modalTab_ {"ModalSynth"};
     std::vector<std::unique_ptr<ParameterControl>> globalViews_;
-    std::unique_ptr<EnginePage> resochordPage_, modalPage_;
+    std::unique_ptr<EnginePage> masterPage_, resochordPage_, modalPage_;
     std::unique_ptr<juce::FileChooser> chooser_;
     int skin_ = 0;
     int syncedRevision_ = -1;

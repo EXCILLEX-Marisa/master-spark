@@ -68,6 +68,18 @@ int main(int argc, char** argv)
                 report(ok, name, width, height);
             }
 
+    info.page = Page::Master;
+    for (int skin = 0; skin < 2; ++skin)
+    {
+        info.skin = skin;
+        const std::string name = skin == 0 ? "carbon_master_sustain_100.png" : "limestone_master_sustain_100.png";
+        int width = 0, height = 0;
+        const bool ok = ms::ui::VisageView::saveSnapshotPng(info, live, fonts, 1.0f, (out / name).string(),
+                                                          &width, &height, ms::ui::SnapshotExciter::Sustain)
+            && width == 1080 && height == 720;
+        report(ok, name, width, height);
+    }
+
     // Restored legacy projects use the same Modal tab with branch-specific controls.
     info.page = Page::Modal;
     info.skin = 0;

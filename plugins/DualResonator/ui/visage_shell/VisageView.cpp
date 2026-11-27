@@ -89,7 +89,7 @@ void VisageView::setLive(const ShellLive& live)
 }
 
 bool VisageView::saveSnapshotPng(const ShellInfo& info, const ShellLive& live, const kit::FontSet& fonts, float scale,
-                                 const std::string& path, int* width, int* height)
+                                 const std::string& path, int* width, int* height, SnapshotExciter example)
 {
     // Static stand-ins for the five global controls (values from the v3 mockup).
     kit::StaticBinding blend("BLEND", 0.62f, "38% R / 62% M"), mix("DRY / WET", 0.5f, "50%"),
@@ -160,10 +160,15 @@ bool VisageView::saveSnapshotPng(const ShellInfo& info, const ShellLive& live, c
     put("modal_excFiltMode", "TYPE", 0).withChoices({ "Off", "LP", "HP", "BP", "Comb", "Formant", "Hi Shelf" }, 3);
     put("modal_excFiltCut", "CUTOFF", 4900.0f / 14900, "5.0 kHz").withRange(100, 15000);
     put("modal_excShelfGain", "SHELF", 0, "0 dB").withRange(0, 36).disabled();
-    put("modal_exciter", "Exciter", 1, "On");
-    put("modal_excPitch", "Pitched Pulse", 0, "Off");
-    put("modal_hammer", "Hammer", 0.4f, "0.40");
-    put("modal_hardness", "Hardness", 0.5f, "0.50");
+    put("modal_exciter", "Source", 1, "Audio + MIDI").withChoices({ "Audio", "MIDI", "Audio + MIDI" }, 2);
+    put("exciter_target", "Target", 1, "Both").withChoices({ "ModalSynth", "Resochord", "Both" }, 2);
+    const bool sustain = example == SnapshotExciter::Sustain;
+    const int articulation = sustain ? 1 : 0;
+    put("exciter_articulation", "Articulation", static_cast<float>(articulation)).withChoices({ "Strike", "Sustain" }, articulation);
+    auto& pulse = put("modal_excPitch", "Pitched Pulse", 0, "Off");
+    auto& hammer = put("modal_hammer", "Hammer", 0.4f, "0.40");
+    auto& hardness = put("modal_hardness", "Hardness", 0.5f, "0.50");
+    if (sustain) { pulse.disabled(); hammer.disabled(); hardness.disabled(); }
     put("modal_velBright", "Vel → Bright", 0.20f, "0.20").setVisible(modal);
     output.withRange(-24, 12);
     const auto find = [&page](const std::string& id) -> kit::Binding*

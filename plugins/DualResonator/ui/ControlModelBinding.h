@@ -13,7 +13,7 @@ class ControlModelBinding final : public ms::ui::kit::Binding
 public:
     using TextEditRequest = std::function<void(ms::model::ControlModel&, ms::ui::kit::DesignRect)>;
     explicit ControlModelBinding(ms::model::ControlModel&, TextEditRequest = {}, std::string label = {},
-                                 const ms::model::EditorModel* modalContext = nullptr);
+                                 const ms::model::EditorModel* editorContext = nullptr);
 
     ms::model::ControlModel& model() noexcept { return model_; }
 
@@ -46,6 +46,6 @@ private:
     ms::model::ControlModel& model_;
     TextEditRequest onTextEdit_;
     std::string label_;
-    const ms::model::EditorModel* modalContext_;
+    const ms::model::EditorModel* editorContext_;
     bool active_ = false;   // guards against an unbalanced end() (e.g. drag cancelled by a hide)
 };

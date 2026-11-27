@@ -36,8 +36,7 @@ void ModalSynth::prepare(double sampleRate, int maxBlockSize)
 
     // Spec D Issue 5: 内置激励器脉冲衰减率（约 2ms 持续时间）
     // Spec F Issue 3: 脉冲延长到 10ms（原来 2ms 能量不足）
-    float exciterSamples = static_cast<float>(sampleRate) * 0.010f;
-    exciterDecayRate = std::pow(0.001f, 1.0f / std::max(exciterSamples, 1.0f));
+    standaloneStrike_.prepare(sampleRate);
 
     // Listen position 平滑系数：~50ms 过渡（消除 click 但不过慢）
     listenSmoothCoeff = 1.0f - std::exp(-1.0f / (0.05f * static_cast<float>(sampleRate)));
@@ -74,12 +73,7 @@ void ModalSynth::resetMidiState() noexcept
     midiRoot_ = 0;
     midiBaseFreq = 0.0f;
     currentVelocity = 1.0f;
-    exciterPhase = 0.0f;
-    exciterAmplitude = 0.0f;
-    exciterSinePhase = 0.0f;
-    hammerContact = false;
-    hammerX = 0.0f;
-    hammerV = 0.0f;
+    standaloneStrike_.reset();
     coeffsDirty = true;
 }
 
@@ -128,6 +122,18 @@ void ModalSynth::process(juce::AudioBuffer<float>& buffer,
                          juce::MidiBuffer& midiMessages,
                          const juce::AudioBuffer<float>* /*sidechainBuffer*/)
 {
+    processInput(buffer, midiMessages, 0, nullptr, true);
+}
+
+void ModalSynth::processWithExcitation(juce::AudioBuffer<float>& buffer, const juce::MidiBuffer& midi,
+                                      int midiOffset, const float* excitation)
+{
+    processInput(buffer, midi, midiOffset, excitation, false);
+}
+
+void ModalSynth::processInput(juce::AudioBuffer<float>& buffer, const juce::MidiBuffer& midiMessages,
+                              int midiOffset, const float* excitation, bool useStandaloneExciter)
+{
     const int numChannels = std::min(buffer.getNumChannels(), NUM_CHANNELS);
     const int numSamples = buffer.getNumSamples();
 
@@ -141,13 +147,15 @@ void ModalSynth::process(juce::AudioBuffer<float>& buffer,
     }
 
     // MIDI 处理：last-note priority，单音模式控制基频
-    for (const auto metadata : midiMessages)
+    for (auto event = midiMessages.findNextSamplePosition(midiOffset); event != midiMessages.cend(); ++event)
     {
+        const auto metadata = *event;
+        if (metadata.samplePosition >= midiOffset + numSamples) break;
         const auto msg = metadata.getMessage();
         if (msg.isNoteOn())
         {
             float midiFreq = ScaleQuantizer::midiToFreq(static_cast<float>(msg.getNoteNumber()));
-            setFrequency(midiFreq);
+            if (useStandaloneExciter || scaleMode == 3 || scaleMode == 4) setFrequency(midiFreq);
 
             // Spec D Issue 4: 捕获 velocity（0~1）
             currentVelocity = msg.getFloatVelocity();
@@ -164,18 +172,8 @@ void ModalSynth::process(juce::AudioBuffer<float>& buffer,
                 coeffsDirty = true;
             }
 
-            // Spec D Issue 5: 触发内置激励器
-            if (exciterEnabled)
-            {
-                exciterPhase = 1.0f;
-                exciterAmplitude = 0.2f + 0.8f * msg.getFloatVelocity();
-                // Hertz 物理锤：note-on 发射一个质量块（速度由力度决定），
-                // 接触力 = K·compression^1.3，直到相对速度归零分离。
-                hammerV = (0.004f + 0.020f * msg.getFloatVelocity())
-                          * (1.0f + 0.5f * hammerBlend);
-                hammerX = 0.0f;
-                hammerContact = true;
-            }
+            if (useStandaloneExciter && exciterEnabled)
+                standaloneStrike_.trigger(msg.getFloatVelocity(), midiFreq);
         }
     }
 
@@ -358,65 +356,21 @@ void ModalSynth::process(juce::AudioBuffer<float>& buffer,
         return;
     }
 
-    // Spec G Issue 3: 内置激励器 — 纯脉冲激励（类似 Rings plucker）
-    // 0.6.0: Hertz 物理锤混合——hammerBlend 0 = 旧脉冲，1 = 纯物理锤接触力。
-    // Round 7 Issue 6: 移除 harmonicEnhance 对 exciter 响度的耦合
-    // （harmonicEnhance 现在专表"饱和量"，不再影响激励器幅度）
-    if (exciterEnabled && (exciterPhase > 0.001f || hammerContact))
+    // Add injected force after the audio input filter and after the Freeze early return.
+    if (excitation != nullptr)
     {
-        const float sr = static_cast<float>(std::max(1.0, currentSampleRate));
-        // 硬度 → Hertz 刚度：高 K = 短促硬接触（亮），低 K = 长推程（暗）
-        const float stiffness = 4.0f + 60.0f * hammerHardness * hammerHardness;
+        for (int channel = 0; channel < numChannels; ++channel)
+            buffer.addFrom(channel, 0, excitation, numSamples);
+    }
+    else if (useStandaloneExciter && exciterEnabled)
+    {
+        const bool pitched = exciterMidiPitch && midiFreqActive;
         for (int sample = 0; sample < numSamples; ++sample)
         {
-            if (exciterPhase <= 0.001f && !hammerContact) break;
-
-            // 旧脉冲支路（按 blend 缩放）
-            float pulse = 0.0f;
-            if (exciterPhase > 0.001f)
-            {
-                if (exciterMidiPitch && midiFreqActive)
-                {
-                    float freq = midiBaseFreq > 0.0f ? midiBaseFreq : baseFrequency;
-                    exciterSinePhase += freq / sr;
-                    if (exciterSinePhase >= 1.0f) exciterSinePhase -= 1.0f;
-                    pulse = std::sin(exciterSinePhase * juce::MathConstants<float>::twoPi)
-                          * exciterPhase * exciterAmplitude * 30.0f;
-                }
-                else
-                {
-                    pulse = exciterPhase * exciterAmplitude * 30.0f;
-                }
-                exciterPhase *= exciterDecayRate;
-            }
-
-            // Hertz 锤支路：质量块积分 + 接触力，分离后力归零
-            float hammerForce = 0.0f;
-            if (hammerContact)
-            {
-                hammerX += hammerV / sr;
-                if (hammerX > 0.0f)
-                {
-                    hammerForce = stiffness * std::pow(hammerX, 1.3f) * 30.0f;
-                    hammerV -= hammerForce / sr * 0.033f;
-                    if (hammerV <= 0.0f)
-                    {
-                        // 分离：反弹速度极小，忽略二次接触
-                        hammerContact = false;
-                        hammerForce = 0.0f;
-                    }
-                }
-                else
-                {
-                    hammerContact = false;
-                }
-            }
-
-            const float excitation = pulse * (1.0f - hammerBlend)
-                                   + hammerForce * hammerBlend;
-            if (excitation != 0.0f)
-                for (int ch = 0; ch < numChannels; ++ch)
-                    buffer.addSample(ch, sample, excitation);
+            const float value = standaloneStrike_.next(pitched);
+            if (value != 0)
+                for (int channel = 0; channel < numChannels; ++channel)
+                    buffer.addSample(channel, sample, value);
         }
     }
 
@@ -1191,12 +1145,14 @@ void ModalSynth::setExcShelfGain(float gainDB)
 
 void ModalSynth::setHammer(float blend)
 {
-    hammerBlend = std::isfinite(blend) ? std::clamp(blend, 0.0f, 1.0f) : 0.0f;
+    hammerBlend = blend;
+    standaloneStrike_.setHammer(hammerBlend, hammerHardness);
 }
 
 void ModalSynth::setHammerHardness(float hardness)
 {
-    hammerHardness = std::isfinite(hardness) ? std::clamp(hardness, 0.0f, 1.0f) : 0.5f;
+    hammerHardness = hardness;
+    standaloneStrike_.setHammer(hammerBlend, hammerHardness);
 }
 
 void ModalSynth::setFreeze(bool freeze)

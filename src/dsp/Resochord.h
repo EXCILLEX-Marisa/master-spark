@@ -49,6 +49,8 @@ public:
     void process(juce::AudioBuffer<float>& buffer,
                  juce::MidiBuffer& midiMessages,
                  const juce::AudioBuffer<float>* sidechainBuffer = nullptr) override;
+    void processInput(juce::AudioBuffer<float>&, const juce::MidiBuffer&, int midiOffset,
+                      bool useLegacyMidiRetuning);
     int getLatencySamples() const override { return 0; }
     /**
      * Nominal tail length for host bounce sizing: the loudest calibrated T60

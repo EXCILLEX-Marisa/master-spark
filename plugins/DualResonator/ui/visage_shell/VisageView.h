@@ -81,6 +81,8 @@ struct ShellCallbacks
     std::function<void(int string)> onSelectString;   // navigation only, never a parameter write
 };
 
+enum class SnapshotExciter { Strike, Sustain };
+
 class VisageView
 {
 public:
@@ -102,7 +104,7 @@ public:
 
     // Offscreen render of the shell with static bindings, kDesign* × scale, PNG.
     static bool saveSnapshotPng(const ShellInfo&, const ShellLive&, const kit::FontSet&, float scale, const std::string& path,
-                                int* width = nullptr, int* height = nullptr);
+                                int* width = nullptr, int* height = nullptr, SnapshotExciter example = SnapshotExciter::Strike);
 
 private:
     struct Impl;

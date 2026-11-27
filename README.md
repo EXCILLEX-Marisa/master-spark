@@ -16,7 +16,7 @@ See the [research roadmap and experiment plans](docs/research/README.md) for the
 
 ## Windows editor
 
-Windows builds open the Visage Rev 03 editor by default, with Master Play, Resochord and ModalSynth in Carbon or Limestone. Settings can switch the current instance to JUCE. The Windows source build accepts `-JuceOnly` for a JUCE-only build. See the [Rev 03 implementation and verification](docs/ui-redesign/rev03/README.md).
+Windows builds open the Visage Rev 03 editor by default, with Master Play, Resochord and ModalSynth in Carbon or Limestone. Settings can switch the current instance to JUCE. The Windows source build accepts `-JuceOnly` for a JUCE-only build. Master Play includes the [global exciter and project migration notes](docs/ui-redesign/global-exciter/README.md).
 
 ## Build on Windows
 

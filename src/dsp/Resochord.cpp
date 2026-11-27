@@ -430,6 +430,12 @@ void Resochord::reset()
 void Resochord::process(juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midiMessages,
                         const juce::AudioBuffer<float>* /*sidechainBuffer*/)
 {
+    processInput(buffer, midiMessages, 0, true);
+}
+
+void Resochord::processInput(juce::AudioBuffer<float>& buffer, const juce::MidiBuffer& midiMessages,
+                            int midiOffset, bool useLegacyMidiRetuning)
+{
     const int numChannels = std::min(buffer.getNumChannels(), NUM_CHANNELS);
     const int numSamples = buffer.getNumSamples();
 
@@ -469,7 +475,7 @@ void Resochord::process(juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midi
     if (scaleMode == ScaleMode::MIDIAll)
         remapHeldMidiNotes();
 
-    auto midi = midiMessages.cbegin();
+    auto midi = midiMessages.findNextSamplePosition(midiOffset);
     const auto midiEnd = midiMessages.cend();
     int nextTransientComb = 0;
     applyScaleQuantization();
@@ -600,7 +606,7 @@ void Resochord::process(juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midi
         bowActivity += (bowTarget > bowActivity ? bowRiseCoeff : bowFadeCoeff) * (bowTarget - bowActivity);
         if (bowTarget == 0.0f && bowActivity < 1.0e-5f) bowActivity = 0.0f;
         bool pitchAssignmentChanged = false;
-        while (midi != midiEnd && (*midi).samplePosition <= sample)
+        while (midi != midiEnd && (*midi).samplePosition <= midiOffset + sample)
         {
             const auto message = (*midi).getMessage();
             if (scaleMode == ScaleMode::MIDIAll
@@ -649,7 +655,7 @@ void Resochord::process(juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midi
                 midiNextComb = (midiNextComb + 1) % activeCombCount;
                 pitchAssignmentChanged = true;
             }
-            else if (scaleMode != ScaleMode::MIDI
+            else if (useLegacyMidiRetuning && scaleMode != ScaleMode::MIDI
                      && scaleMode != ScaleMode::MIDIAll
                      && message.isNoteOn()
                      && nextTransientComb < activeCombCount)

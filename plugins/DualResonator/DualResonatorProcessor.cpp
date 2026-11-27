@@ -15,6 +15,13 @@ DualResonatorProcessor::DualResonatorProcessor()
     bypassParameter_ = apvts.getRawParameterValue("bypass");
     modelPositionParameter_ = apvts.getRawParameterValue("reso_combMode");
     limiterParameter_ = apvts.getRawParameterValue("reso_outGuard");
+    excitation_.midi = apvts.getRawParameterValue("modal_exciter");
+    excitation_.audioWithMidi = apvts.getRawParameterValue("exciter_audio_when_midi");
+    excitation_.target = apvts.getRawParameterValue("exciter_target");
+    excitation_.articulation = apvts.getRawParameterValue("exciter_articulation");
+    excitation_.pitched = apvts.getRawParameterValue("modal_excPitch");
+    excitation_.hammer = apvts.getRawParameterValue("modal_hammer");
+    excitation_.hardness = apvts.getRawParameterValue("modal_hardness");
     setLatencySamples(0);
 }
 
@@ -34,6 +41,12 @@ juce::AudioProcessorValueTreeState::ParameterLayout DualResonatorProcessor::crea
     dualresonator::addModalParameters(params);
     // Append after all 0.4.0 parameters, retaining existing host indices.
     dualresonator::addResochordEnhancements(params);
+    params.push_back(std::make_unique<juce::AudioParameterBool>(
+        juce::ParameterID{"exciter_audio_when_midi", 1}, "Audio With MIDI Exciter", true));
+    params.push_back(std::make_unique<juce::AudioParameterChoice>(
+        juce::ParameterID{"exciter_target", 1}, "Exciter Target", juce::StringArray{"ModalSynth", "Resochord", "Both"}, 0));
+    params.push_back(std::make_unique<juce::AudioParameterChoice>(
+        juce::ParameterID{"exciter_articulation", 1}, "Exciter Articulation", juce::StringArray{"Strike", "Sustain"}, 0));
     return {params.begin(), params.end()};
 }
 
@@ -48,6 +61,63 @@ void DualResonatorProcessor::clearMidiState() noexcept
 {
     resochord_.resetMidiState();
     modal_.resetMidiState();
+    excitation_.reset();
+}
+
+void DualResonatorProcessor::Excitation::prepare(double rate, int capacity)
+{
+    force.setSize(2, capacity);
+    strike.prepare(rate);
+    sustain.prepare(rate);
+    toResochord.reset(rate, 0.005);
+    toModal.reset(rate, 0.005);
+    reset();
+}
+
+void DualResonatorProcessor::Excitation::reset() noexcept
+{
+    strike.reset();
+    sustain.reset();
+    midiActive = false;
+    toResochord.setCurrentAndTargetValue(0);
+    toModal.setCurrentAndTargetValue(0);
+}
+
+void DualResonatorProcessor::Excitation::render(const juce::MidiBuffer& midiEvents, int start, int count,
+                                                bool driveResochord, bool driveModal)
+{
+    auto event = midiEvents.findNextSamplePosition(start);
+    auto* resochordForce = force.getWritePointer(0);
+    auto* modalForce = force.getWritePointer(1);
+    const bool pitchedPulse = pitched->load(std::memory_order_relaxed) > 0.5f;
+    // Preserve the Modal strike scale. The continuous-force trims balance the
+    // default string and body responses while leaving headroom for audio input.
+    const float resochordGain = sustaining ? 0.15f : 0.25f / 30.0f;
+    const float modalGain = sustaining ? 0.40f : 1.0f;
+    for (int sample = 0; sample < count; ++sample)
+    {
+        while (event != midiEvents.cend() && (*event).samplePosition <= start + sample)
+        {
+            const auto message = (*event++).getMessage();
+            if (message.isNoteOn())
+            {
+                if (sustaining) sustain.noteOn(message.getChannel(), message.getNoteNumber(), message.getFloatVelocity());
+                else strike.trigger(message.getFloatVelocity(), ScaleQuantizer::midiToFreq(static_cast<float>(message.getNoteNumber())));
+            }
+            else if (sustaining && message.isNoteOff())
+                sustain.noteOff(message.getChannel(), message.getNoteNumber());
+            else if (message.isAllNotesOff() || message.isAllSoundOff())
+            {
+                if (sustaining) sustain.allNotesOff(message.getChannel());
+                else strike.reset();
+            }
+        }
+        const float value = sustaining ? sustain.next() : strike.next(pitchedPulse);
+        // Advance routing even while an engine sleeps so no stale route is replayed on wake.
+        const float r = toResochord.getNextValue(), m = toModal.getNextValue();
+        if (driveResochord) resochordForce[sample] = std::clamp(value * resochordGain, -0.25f, 0.25f) * r;
+        if (driveModal) modalForce[sample] = value * modalGain * m;
+    }
 }
 
 void DualResonatorProcessor::prepareToPlay(double rate, int maximumBlockSize)
@@ -58,8 +128,7 @@ void DualResonatorProcessor::prepareToPlay(double rate, int maximumBlockSize)
     // Idle wet buffers hold arbitrary memory; clear them so a blend that
     // skips an unrendered engine can never meet a stale sample.
     resochordWet_.clear(); modalWet_.clear();
-    resochordMidi_.ensureSize(65536);
-    modalMidi_.ensureSize(65536);
+    excitation_.prepare(rate, capacity_);
     clearMidiState();
     // Install loaded pitches/positions before prepare resets streaming state.
     // Both engines process 100% wet; the plugin mixes dry exactly once.
@@ -108,6 +177,7 @@ void DualResonatorProcessor::process(juce::AudioBuffer<float>& audio, juce::Midi
     // 接收并清引擎，恢复后第一块生效（切断 bypass 前的永久延音）。
     if (hostBypassed || bypassParameter_->load(std::memory_order_relaxed) > 0.5f)
     {
+        if (!uiBypassed_.load(std::memory_order_relaxed) || needsReset) clearMidiState();
         if (needsReset)
         {
             resochord_.reset(); modal_.reset();
@@ -139,21 +209,52 @@ void DualResonatorProcessor::process(juce::AudioBuffer<float>& audio, juce::Midi
     const bool runResochord = blendTarget < 0.999f;
     const bool runModal = blendTarget > 0.001f;
     const bool limiterEnabled = limiterParameter_->load(std::memory_order_relaxed) > .5f;
+    const bool useMidi = excitation_.midi->load(std::memory_order_relaxed) > 0.5f;
+    const bool useAudio = !useMidi || excitation_.audioWithMidi->load(std::memory_order_relaxed) > 0.5f;
+    const bool sustain = excitation_.articulation->load(std::memory_order_relaxed) >= 0.5f;
+    if (useMidi != excitation_.midiActive || sustain != excitation_.sustaining)
+    {
+        excitation_.reset();
+        excitation_.midiActive = useMidi;
+        excitation_.sustaining = sustain;
+    }
+    const auto target = static_cast<ExciterTarget>(static_cast<int>(excitation_.target->load(std::memory_order_relaxed)));
+    if (useMidi)
+    {
+        excitation_.strike.setHammer(excitation_.hammer->load(std::memory_order_relaxed),
+                                     excitation_.hardness->load(std::memory_order_relaxed));
+        const float resoRoute = target != ExciterTarget::ModalSynth ? 1.0f : 0.0f;
+        const float modalRoute = target != ExciterTarget::Resochord ? 1.0f : 0.0f;
+        if (sustain)
+        {
+            excitation_.toResochord.setTargetValue(resoRoute);
+            excitation_.toModal.setTargetValue(modalRoute);
+        }
+        else
+        {
+            excitation_.toResochord.setCurrentAndTargetValue(resoRoute);
+            excitation_.toModal.setCurrentAndTargetValue(modalRoute);
+        }
+    }
     float minLimiterGain = 1.0f;
     for (int start = 0; start < samples; start += capacity_)
     {
         const int count = juce::jmin(capacity_, samples - start);
+        if (useMidi) excitation_.render(midi, start, count, runResochord, runModal);
         if (runResochord)
         {
             for (int ch = 0; ch < channels; ++ch)
             {
-                resochordWet_.copyFrom(ch, 0, audio, ch, start, count);
-                resochordWet_.applyGain(ch, 0, count, resochordInputGain);
+                if (useAudio)
+                {
+                    resochordWet_.copyFrom(ch, 0, audio, ch, start, count);
+                    resochordWet_.applyGain(ch, 0, count, resochordInputGain);
+                }
+                else resochordWet_.clear(ch, 0, count);
+                if (useMidi) resochordWet_.addFrom(ch, 0, excitation_.force.getReadPointer(0), count);
             }
             juce::AudioBuffer<float> resochordBlock(resochordWet_.getArrayOfWritePointers(), channels, 0, count);
-            resochordMidi_.clear();
-            resochordMidi_.addEvents(midi, start, count, -start);
-            resochord_.process(resochordBlock, resochordMidi_);
+            resochord_.processInput(resochordBlock, midi, start, false);
             for (int i = 0; i < 6; ++i)
             {
                 uiStringHz_[(size_t) i].store(resochord_.getCombFrequencyHz(i),
@@ -171,7 +272,8 @@ void DualResonatorProcessor::process(juce::AudioBuffer<float>& audio, juce::Midi
         if (runModal)
         {
             for (int channel = 0; channel < channels; ++channel)
-                modalWet_.copyFrom(channel, 0, audio, channel, start, count);
+                if (useAudio) modalWet_.copyFrom(channel, 0, audio, channel, start, count);
+                else modalWet_.clear(channel, 0, count);
 
             // ModalSynth consumes events at the start of a call. Split ONLY its
             // branch at MIDI boundaries, preserving Resochord's block semantics.
@@ -183,9 +285,8 @@ void DualResonatorProcessor::process(juce::AudioBuffer<float>& audio, juce::Midi
                 if (nextEvent != midi.cend())
                     segmentLength = juce::jmin(segmentLength, (*nextEvent).samplePosition - globalStart);
                 juce::AudioBuffer<float> modalBlock(modalWet_.getArrayOfWritePointers(), channels, offset, segmentLength);
-                modalMidi_.clear();
-                modalMidi_.addEvents(midi, globalStart, segmentLength, -globalStart);
-                modal_.process(modalBlock, modalMidi_);
+                modal_.processWithExcitation(modalBlock, midi, globalStart,
+                                             useMidi ? excitation_.force.getReadPointer(1, offset) : nullptr);
                 offset += segmentLength;
             }
         }
@@ -293,7 +394,7 @@ void DualResonatorProcessor::getStateInformation(juce::MemoryBlock& destination)
 {
     auto state = apvts.copyState();
     state.setProperty("schemaVersion", 1, nullptr);
-    state.setProperty("dspRevision", 12, nullptr);  // 12: sub-mode merge {Modal,Strings,Grid}
+    state.setProperty("dspRevision", 13, nullptr);  // Global MIDI excitation and independent pitch
     const auto preferences = getEditorPreferences();
     juce::ValueTree editor("EDITOR_UI");
     editor.setProperty("skin", preferences.skin, nullptr);
@@ -325,7 +426,7 @@ void DualResonatorProcessor::getPresetInformation(juce::MemoryBlock& destination
 {
     auto state = apvts.copyState();
     state.setProperty("schemaVersion", 1, nullptr);
-    state.setProperty("dspRevision", 12, nullptr);  // 12: sub-mode merge {Modal,Strings,Grid}
+    state.setProperty("dspRevision", 13, nullptr);  // Global MIDI excitation and independent pitch
     if (auto xml = state.createXml()) copyXmlToBinary(*xml, destination);
 }
 
@@ -356,7 +457,8 @@ bool DualResonatorProcessor::restoreState(const void* data, int size, bool resto
             // preset has been loaded into the same instance.
             for (const char* id : {"reso_exciteAir", "reso_stringLoop", "reso_buzz", "reso_evenLevel",
                  "reso_shimmer", "reso_chordTable", "reso_detuneSens", "reso_outGuard", "reso_bow", "reso_bowPressure",
-                 "modal_hammer", "modal_hardness", "modal_hitY",
+                 "modal_hammer", "modal_hardness", "modal_hitY", "modal_exciter", "modal_excPitch", "modal_velBright",
+                 "exciter_audio_when_midi", "exciter_target", "exciter_articulation",
                  "modal_stretch", "modal_stereo", "modal_tension",
                  "routing", "bridge", "bodyGain"})
                 if (!state.getChildWithProperty("id", id).isValid())

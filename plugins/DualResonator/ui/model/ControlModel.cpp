@@ -11,7 +11,7 @@ ControlModel::ControlModel(juce::AudioProcessorValueTreeState& state, juce::Stri
     : state_(state), parameter_(*state.getParameter(id)), id_(std::move(id)),
       title_(title.isEmpty() ? state.getParameter(id_)->getName(128) : std::move(title)), pageId_(std::move(pageId)), style_(style)
 {
-    if (dynamic_cast<juce::AudioParameterChoice*>(&parameter_) != nullptr) kind_ = Kind::Choice;
+    if (id_ == "modal_exciter" || dynamic_cast<juce::AudioParameterChoice*>(&parameter_) != nullptr) kind_ = Kind::Choice;
     else if (dynamic_cast<juce::AudioParameterBool*>(&parameter_) != nullptr) kind_ = Kind::Toggle;
     refreshChoice();
 }
@@ -35,6 +35,7 @@ double ControlModel::value() const { return parameter_.convertFrom0to1(parameter
 
 juce::String ControlModel::displayText() const
 {
+    if (id_ == "modal_exciter") return selectedChoiceText();
     const double v = value();
     if (id_ == "blend")
         return juce::String(juce::roundToInt((1.0 - v) * 100.0)) + "% R / " + juce::String(juce::roundToInt(v * 100.0)) + "% M";
@@ -67,6 +68,9 @@ juce::String ControlModel::tooltip() const
 {
     const auto& range = parameter_.getNormalisableRange();
     juce::String help = parameter_.getName(128) + "\nRange: " + juce::String(range.start) + " to " + juce::String(range.end);
+    if (id_ == "modal_exciter") return "Choose audio, MIDI, or both for wet excitation. Pitch and the dry signal are independent.";
+    if (id_ == "exciter_target") return "Select which engine receives the internal MIDI excitation.";
+    if (id_ == "exciter_articulation") return "Strike fires once per note. Sustain supplies broadband energy while keys are held.";
     if (id_ == "blend") help = "Balances the two parallel wet engines: left Resochord, right ModalSynth. Both engines keep processing; Mix adds dry input only once.";
     if (id_ == "mix") help = "Global dry/wet. The dry input is mixed only once.";
     if (id_ == "reso_stringLoop") help = "Pitch-compensated string loop. Switching this can change the string tone.";
@@ -115,7 +119,7 @@ juce::String ControlModel::tooltip() const
         {"modal_freeze", "Extend the existing resonator state toward near-infinite sustain. Does not generate a note by itself; feed audio or MIDI excitation first."},
         {"modal_stretch", "Stretches the body structure's mode relationships. Useful for moving between more harmonic and more dispersive resonance patterns."},
         {"modal_stereo", "Separates odd and even modal components in stereo. Zero reduces this split; higher settings widen the resonant body, not the original dry source."},
-        {"modal_hammer", "Amount and character of hammer excitation for note-triggered strikes. Works with MIDI exciter and Hardness; not the Resochord Strike control."},
+        {"modal_hammer", "Blend the internal MIDI pulse with a physical hammer strike."},
         {"modal_hardness", "Hardness of the internal hammer: changes attack bandwidth and brightness. Requires an excitation event; does not add continuous noise."},
         {"modal_hitY", "Second strike-position coordinate used by the Grid membrane. Changes the spatial pattern excited on the grid; other models may not use it."},
         {"modal_scMode", "Choose free tuning, scale quantization or MIDI pitch control for ModalSynth. This is independent of Resochord's pitch mode."},
@@ -202,6 +206,7 @@ std::vector<ChoiceItem> ControlModel::choiceItems() const
 {
     std::vector<ChoiceItem> items;
     if (kind_ != Kind::Choice) return items;
+    if (id_ == "modal_exciter") return { { 1, "Audio" }, { 2, "MIDI" }, { 3, "Audio + MIDI" } };
     if (chordMenu())
     {
         auto* tables = dynamic_cast<juce::AudioParameterChoice*>(state_.getParameter("reso_chordTable"));
@@ -216,6 +221,8 @@ std::vector<ChoiceItem> ControlModel::choiceItems() const
 int ControlModel::selectedChoiceId() const
 {
     if (kind_ != Kind::Choice) return 0;
+    if (id_ == "modal_exciter")
+        return value() < 0.5 ? 1 : state_.getRawParameterValue("exciter_audio_when_midi")->load() > 0.5f ? 3 : 2;
     if (chordMenu())
     {
         const int voicing = juce::roundToInt(state_.getRawParameterValue("reso_chordTable")->load());
@@ -239,7 +246,17 @@ juce::String ControlModel::choicePlaceholder() const
 
 void ControlModel::selectChoice(int itemId)
 {
-    if (kind_ != Kind::Choice || itemId <= 0) return;
+    if (!enabled_ || kind_ != Kind::Choice || itemId <= 0) return;
+    if (id_ == "modal_exciter")
+    {
+        if (itemId > 3) return;
+        auto* audio = state_.getParameter("exciter_audio_when_midi");
+        if (itemId != 1 && audio->getValue() != static_cast<float>(itemId == 3))
+            writeWithGesture(*audio, itemId == 3 ? 1.0f : 0.0f);
+        const float enabled = itemId == 1 ? 0.0f : 1.0f;
+        if (parameter_.getValue() != enabled) writeWithGesture(parameter_, enabled);
+        return;
+    }
     if (id_ == "reso_scType" && itemId >= 100)
         writeWithGesture(*state_.getParameter("reso_chordTable"), static_cast<float>(itemId - 100));
     else if (itemId < 100)

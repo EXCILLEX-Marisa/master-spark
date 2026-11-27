@@ -5,20 +5,18 @@
 #include <cmath>
 
 ControlModelBinding::ControlModelBinding(ms::model::ControlModel& model, TextEditRequest onTextEdit, std::string label,
-                                         const ms::model::EditorModel* modalContext)
-    : model_(model), onTextEdit_(std::move(onTextEdit)), label_(std::move(label)), modalContext_(modalContext) {}
+                                         const ms::model::EditorModel* editorContext)
+    : model_(model), onTextEdit_(std::move(onTextEdit)), label_(std::move(label)), editorContext_(editorContext) {}
 
 bool ControlModelBinding::visible() const
 {
-    return modalContext_ == nullptr || modalContext_->modalControlAvailable(model_.parameterId());
+    return editorContext_ == nullptr || model_.isVisible();
 }
 
 bool ControlModelBinding::enabled() const
 {
-    if (modalContext_ == nullptr) return model_.isEnabled();
-    const auto& id = model_.parameterId();
-    const auto page = modalContext_->isModalMidiControl(id) ? ms::ui::Page::Master : ms::ui::Page::Modal;
-    return modalContext_->visagePage() == page && visible() && modalContext_->modalControlEnabled(id);
+    return model_.isEnabled()
+        && (editorContext_ == nullptr || (visible() && editorContext_->isPageShown(model_.pageId())));
 }
 
 std::string ControlModelBinding::label() const

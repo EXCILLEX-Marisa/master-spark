@@ -27,7 +27,7 @@ ParameterControl::ParameterControl(juce::AudioProcessorValueTreeState& state, ms
     if (model_.kind() == Kind::Choice)
     {
         addAndMakeVisible(combo_);
-        if (id == "reso_scType")
+        if (model_.usesContextualChoice())
         {
             // Contextual menu: items and selection come from the model; writes go through it.
             combo_.onChange = [this] { model_.selectChoice(combo_.getSelectedId()); };
@@ -112,7 +112,7 @@ void ParameterControl::syncFromModel()
         if (!model_.isVisible()) cancelEdit();
         setVisible(model_.isVisible());
     }
-    if (parameterId() == "reso_scType")
+    if (model_.usesContextualChoice())
     {
         rebuildChoices();
         combo_.setSelectedId(model_.selectedChoiceId(), juce::dontSendNotification);

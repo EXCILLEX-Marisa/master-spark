@@ -76,6 +76,7 @@ public:
     bool acceptsText() const noexcept { return kind_ == Kind::Continuous && enabled_; }
 
     // ---- choices -------------------------------------------------------------------------
+    bool usesContextualChoice() const { return id_ == "reso_scType" || id_ == "modal_exciter"; }
     std::vector<ChoiceItem> choiceItems() const;
     int selectedChoiceId() const;          // 0 = nothing selected (legacy custom chord)
     juce::String selectedChoiceText() const;

@@ -65,7 +65,7 @@ VisageHostComponent::VisageHostComponent(DualResonatorProcessor& processor, ms::
         { "reso_combLink", "Link" }, { "reso_stringLoop", "Loop" }, { "modal_bright", "Bright" },
         { "modal_stretch", "Struct" }, { "modal_inharm", "Inharm" }, { "modal_excite", "Excite" },
         { "modal_listen", "Listen" }, { "modal_stereo", "Odd / Even" }, { "modal_decEnv", "Dec Env" },
-        { "modal_excFiltMode", "Type" }, { "modal_excShelfGain", "Shelf" }, { "modal_exciter", "Exciter" },
+        { "modal_excFiltMode", "Type" }, { "modal_excShelfGain", "Shelf" }, { "modal_exciter", "Source" },
         { "modal_excPitch", "Pitched Pulse" }, { "modal_velBright", "Vel → Bright" },
         { "modal_hitY", "Strike Y" }, { "modal_pipe", "Pipe" } };
     const auto labelFor = [](const juce::String& id) { return shortLabels.count(id) ? shortLabels.at(id) : std::string(); };
@@ -75,7 +75,7 @@ VisageHostComponent::VisageHostComponent(DualResonatorProcessor& processor, ms::
     for (auto* control : model_.controls())
         if (control->pageId() != ms::model::EditorModel::kEditorPage)
             bindings_.push_back(std::make_unique<ControlModelBinding>(*control, onText, labelFor(control->parameterId()),
-                control->pageId() == ms::model::EditorModel::kModalPage ? &model_ : nullptr));
+                control->pageId() == ms::model::EditorModel::kResochordPage ? nullptr : &model_));
     for (auto& binding : bindings_) bindingById_[binding->model().parameterId().toStdString()] = binding.get();
     addChildComponent(edit_);
     edit_.onCommit = [this](const juce::String& text)

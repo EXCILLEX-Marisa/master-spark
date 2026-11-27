@@ -31,13 +31,19 @@ float plain(const ShellRoot& root, const char* id)
     return binding ? binding->plainValue() : 0.0f;
 }
 
-void drawPaths(Painter& p)
+void drawPaths(Painter& p, const ShellRoot& root)
 {
     const auto& t = p.theme();
-    p.text("Audio input", 160, 17, 12, t.ink, Align::Centre);
+    const auto* source = root.binding("modal_exciter");
+    const auto* target = root.binding("exciter_target");
+    const int input = source ? source->choiceIndex() : 0, destination = target ? target->choiceIndex() : 0;
+    p.text(input == 1 ? "MIDI exciter" : input == 2 ? "Audio + MIDI" : "Audio input", 160, 17, 12, t.ink, Align::Centre);
     p.colour(t.ink2); p.circle(160, 30, 2.5f);
-    p.polyline({ 160, 30, 160, 48, 64, 48, 64, 72 }, 1.3f, t.ink2);
-    p.polyline({ 160, 48, 256, 48, 256, 72 }, 1.3f, t.ink2);
+    p.polyline({ 160, 30, 160, 48 }, 1.3f, t.ink2);
+    if (input != 1 || destination != 0)
+        p.polyline({ 160, 48, 64, 48, 64, 72 }, 1.3f, input != 0 && destination != 0 ? t.reso : t.ink2);
+    if (input != 1 || destination != 1)
+        p.polyline({ 160, 48, 256, 48, 256, 72 }, 1.3f, input != 0 && destination != 1 ? t.modal : t.ink2);
     p.colour(t.reso); p.ring(64, 103, 31, 1.4f);
     p.glyph(Glyph::Wave, 55, 103, t.reso);
     p.colour(t.modal); p.ring(256, 103, 31, 1.4f);
@@ -52,24 +58,14 @@ void drawPaths(Painter& p)
 void drawExcitation(Painter& p, const ShellRoot& root, float w, float h)
 {
     const auto& t = p.theme();
-    const float hammer = plain(root, "modal_hammer"), hardness = plain(root, "modal_hardness");
-    const bool on = plain(root, "modal_exciter") > 0.5f;
-    const float duration = 0.84f - hardness * 0.48f;
-    const float stiffness = 4 + 60 * hardness * hardness;
-    const float bottom = h - 16;
-    std::vector<float> points;
-    points.reserve(98);
-    for (int i = 0; i <= 48; ++i)
-    {
-        const float u = static_cast<float>(i) / 48;
-        const float compression = u < duration ? std::sin(pi * u / duration) : 0.0f;
-        const float force = stiffness * std::pow(std::max(0.0f, compression), 1.3f);
-        points.push_back(u * w);
-        points.push_back(bottom - (bottom - 5) * std::sqrt(force / 64) * std::sqrt(hammer));
-    }
-    p.colour(t.line); p.fill(0, bottom, w, 1);
-    p.polyline(points, 1.5f, on ? t.master : t.ink2);
-    p.text("Contact force schematic", w * 0.5f, h - 2, 10, t.ink2, Align::Centre);
+    const auto* source = root.binding("modal_exciter");
+    const auto* articulation = root.binding("exciter_articulation");
+    const int mode = source ? source->choiceIndex() : 0;
+    std::string info = "External audio drives the wet path";
+    if (mode > 0)
+        info = articulation && articulation->choiceIndex() == 1
+            ? "Hold to sustain · Release to let ring" : "One strike per note-on";
+    p.text(info, w * 0.5f, h - 6, 11, mode > 0 ? t.master : t.ink2, Align::Centre);
 }
 
 void drawSignal(Painter& p, const ShellRoot& root, float w)
@@ -182,15 +178,18 @@ void addMasterPage(ShellRoot& root)
         [&root](Painter& p, float, float) { drawBodySummary(p, root); };
 
     root.add<Module>(page, DesignRect { 20, 409, 320, 250 }, "Engine paths", master, Glyph::Morph);
-    root.add<Screen>(page, DesignRect { 20, 439, 320, 216 }).content = [](Painter& p, float, float) { drawPaths(p); };
-    root.add<Module>(page, DesignRect { 380, 409, 320, 250 }, "MIDI Exciter", master, Glyph::Spark, "ModalSynth only");
-    root.addBound<Toggle>(page, "modal_exciter", { 380, 443, 128, 27 }, master);
-    root.addBound<Toggle>(page, "modal_excPitch", { 540, 443, 155, 27 }, master);
-    root.add<Screen>(page, DesignRect { 380, 479, 320, 85 }).content =
+    root.add<Screen>(page, DesignRect { 20, 439, 320, 216 }).content = [&root](Painter& p, float, float) { drawPaths(p, root); };
+    root.add<Module>(page, DesignRect { 380, 409, 320, 250 }, "Exciter", master, Glyph::Spark);
+    root.add<Screen>(page, DesignRect { 380, 437, 320, 16 }).content =
+        [](Painter& p, float, float) { p.text("Source", 0, 11, 10, p.theme().ink2); };
+    root.addBound<Segmented>(page, "modal_exciter", { 380, 454, 320, 26 }, master);
+    root.addBound<Dropdown>(page, "exciter_target", { 380, 505, 150, 27 }, master);
+    root.addBound<Dropdown>(page, "exciter_articulation", { 550, 505, 150, 27 }, master);
+    root.addBound<Toggle>(page, "modal_excPitch", { 380, 542, 140, 27 }, master);
+    root.addBound<Knob>(page, "modal_hammer", { 380, 581, 145, 50 }, master);
+    root.addBound<Knob>(page, "modal_hardness", { 550, 581, 150, 50 }, master);
+    root.add<Screen>(page, DesignRect { 380, 637, 320, 22 }).content =
         [&root](Painter& p, float w, float h) { drawExcitation(p, root, w, h); };
-    root.addBound<Knob>(page, "modal_hammer", { 382, 574, 104, 83 }, master, ControlFace::Stack);
-    root.addBound<Knob>(page, "modal_hardness", { 488, 574, 104, 83 }, master, ControlFace::Stack);
-    root.addBound<Knob>(page, "modal_velBright", { 594, 574, 104, 83 }, master, ControlFace::Stack);
 
     root.add<Module>(page, DesignRect { 740, 409, 320, 250 }, "Signal / Limiter", master, Glyph::Wave);
     root.add<Screen>(page, DesignRect { 740, 440, 320, 165 }).content =

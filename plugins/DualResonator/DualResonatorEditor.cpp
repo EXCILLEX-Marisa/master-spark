@@ -5,38 +5,26 @@
 #include <cmath>
 
 using ms::model::EditorModel;
+using ms::ui::Page;
 
 // JUCE view of one engine page. Controls, their bounds, visibility and enablement come from the
 // EditorModel; this class draws the page chrome and owns the selector buttons.
 class DualResonatorEditor::EnginePage final : public juce::Component
 {
 public:
-    EnginePage(DualResonatorProcessor& processor, EditorModel& model, bool modal,
-               std::function<void(int)> onSelect)
-        : processor_(processor), model_(model), modal_(modal), onSelect_(std::move(onSelect))
+    EnginePage(DualResonatorProcessor& processor, EditorModel& model, Page page,
+               std::function<void(int)> onSelect = {})
+        : processor_(processor), model_(model), page_(page), onSelect_(std::move(onSelect))
     {
-        setComponentID(modal ? EditorModel::kModalPage : EditorModel::kResochordPage);
+        setComponentID(page == Page::Master ? EditorModel::kMasterPage
+                       : page == Page::Modal ? EditorModel::kModalPage : EditorModel::kResochordPage);
         for (auto* control : model_.pageControls(getComponentID()))
         {
             auto view = std::make_unique<ParameterControl>(processor_.apvts, *control);
             addAndMakeVisible(*view);
             views_.push_back(std::move(view));
         }
-        if (modal)
-        {
-            const std::array<const char*, 2> names {"Sound", "MIDI Exciter"};
-            for (size_t section = 0; section < names.size(); ++section)
-            {
-                auto& button = sectionButtons_[section];
-                button.setButtonText(names[section]);
-                button.setComponentID("modal.section." + juce::String(static_cast<int>(section)));
-                button.getProperties().set("modal", true);
-                button.setTooltip("Show " + juce::String(names[section]) + " controls. Navigation does not change the sound.");
-                button.onClick = [this, section] { onSelect_(static_cast<int>(section)); };
-                addAndMakeVisible(button);
-            }
-        }
-        else
+        if (page_ == Page::Resochord)
         {
             for (int string = 0; string < 6; ++string)
             {
@@ -70,10 +58,7 @@ public:
     void sync()
     {
         for (auto& view : views_) view->syncFromModel();
-        if (modal_)
-            for (size_t index = 0; index < sectionButtons_.size(); ++index)
-                sectionButtons_[index].setToggleState(static_cast<int>(index) == model_.modalSection(), juce::dontSendNotification);
-        else
+        if (page_ == Page::Resochord)
         {
             for (size_t index = 0; index < stringButtons_.size(); ++index)
                 stringButtons_[index].setToggleState(static_cast<int>(index) == model_.selectedString(), juce::dontSendNotification);
@@ -95,10 +80,7 @@ public:
 
     void resized() override
     {
-        if (modal_)
-            for (size_t index = 0; index < sectionButtons_.size(); ++index)
-                sectionButtons_[index].setBounds(12 + static_cast<int>(index) * 166, 94, 158, 30);
-        else
+        if (page_ == Page::Resochord)
             for (size_t string = 0; string < stringButtons_.size(); ++string)
                 stringButtons_[string].setBounds(8 + static_cast<int>(string) * 732 / 6 + 4, 110, 114, 27);
         sync();
@@ -109,33 +91,30 @@ public:
         const auto& colors = static_cast<ResonatorLookAndFeel&>(getLookAndFeel()).palette();
         graphics.fillAll(colors.canvas);
         graphics.setColour(colors.panel);
-        if (modal_)
+        if (page_ == Page::Master)
         {
-            const int selected = model_.modalSection(), modalModel = juce::jlimit(0, 2, model_.modalModel());
-            graphics.fillRoundedRectangle(8.0f, 138.0f, selected == 0 ? 724.0f : 524.0f, 382.0f, 6.0f);
-            graphics.fillRoundedRectangle(selected == 0 ? 744.0f : 544.0f, 138.0f, selected == 0 ? 304.0f : 504.0f, 382.0f, 6.0f);
+            graphics.fillRoundedRectangle(8, 30, 1040, 447, 6);
+            graphics.setColour(colors.text);
+            graphics.setFont(ResonatorLookAndFeel::font(18.0f));
+            graphics.drawText("Exciter", 30, 38, 280, 29, juce::Justification::centredLeft);
+            graphics.setColour(colors.muted);
+            graphics.setFont(ResonatorLookAndFeel::font(12.0f));
+            graphics.drawText("Source and Target control wet excitation. Each engine has its own Pitch mode.",
+                              30, 439, 988, 27, juce::Justification::centredLeft);
+        }
+        else if (page_ == Page::Modal)
+        {
+            graphics.fillRoundedRectangle(8.0f, 138.0f, 724.0f, 382.0f, 6.0f);
+            graphics.fillRoundedRectangle(744.0f, 138.0f, 304.0f, 382.0f, 6.0f);
             graphics.setColour(colors.modal);
             graphics.setFont(ResonatorLookAndFeel::font(12.0f));
             static const char* titles[] {"MODAL BODY", "LEGACY STRINGS", "LEGACY GRID MEMBRANE"};
-            graphics.drawText(selected == 0 ? titles[modalModel] : "MIDI EXCITER", 24, 148, 400, 22, juce::Justification::centredLeft);
-            graphics.drawText(selected == 0 ? "DRIVE / INPUT FILTER" : "MIDI EXPRESSION", selected == 0 ? 764 : 568, 148, 260, 22,
-                              juce::Justification::centredLeft);
-            graphics.setColour(colors.muted);
-            graphics.setFont(ResonatorLookAndFeel::font(11.5f));
-            if (selected == 0 && modalModel == 0)
+            graphics.drawText(titles[juce::jlimit(0, 2, model_.modalModel())], 24, 148, 400, 22, juce::Justification::centredLeft);
+            graphics.drawText("DRIVE / INPUT FILTER", 764, 148, 260, 22, juce::Justification::centredLeft);
+            if (model_.modalModel() == 0)
             {
                 graphics.setColour(colors.border);
                 graphics.drawHorizontalLine(416, 24, 716);
-            }
-            if (selected != 0)
-            {
-                graphics.drawText("Pulse / physical hammer", 24, 178, 480, 22, juce::Justification::centredLeft);
-                graphics.drawText("Hammer blends the pulse into physical contact.", 24, 464, 480, 22, juce::Justification::centredLeft);
-                graphics.drawText("Hardness shapes the hammer's attack.", 24, 486, 480, 22, juce::Justification::centredLeft);
-                graphics.drawText(modalModel == 0 ? "Velocity changes the body's brightness." : "Pitch follows the common Pitch mode above.",
-                                  568, 420, 452, 22, juce::Justification::centredLeft);
-                graphics.drawText(modalModel == 0 ? "Works with the MIDI exciter on or off." : "This model has no velocity brightness control.",
-                                  568, 446, 452, 22, juce::Justification::centredLeft);
             }
         }
         else
@@ -164,10 +143,9 @@ public:
 private:
     DualResonatorProcessor& processor_;
     EditorModel& model_;
-    const bool modal_;
+    const Page page_;
     std::function<void(int)> onSelect_;
     std::vector<std::unique_ptr<ParameterControl>> views_;
-    std::array<juce::TextButton, 2> sectionButtons_;
     std::array<juce::TextButton, 6> stringButtons_;
     std::array<float, 6> frequencies_ {};
     int revision_ = -1;
@@ -177,11 +155,12 @@ DualResonatorEditor::DualResonatorEditor(DualResonatorProcessor& processor)
     : AudioProcessorEditor(processor), processor_(processor),
       model_(std::make_unique<EditorModel>(processor.apvts))
 {
-    resochordPage_ = std::make_unique<EnginePage>(processor, *model_, false, [this](int string) { selectString(string); });
-    modalPage_ = std::make_unique<EnginePage>(processor, *model_, true, [this](int section) { showSection(true, section); });
+    masterPage_ = std::make_unique<EnginePage>(processor, *model_, Page::Master);
+    resochordPage_ = std::make_unique<EnginePage>(processor, *model_, Page::Resochord, [this](int string) { selectString(string); });
+    modalPage_ = std::make_unique<EnginePage>(processor, *model_, Page::Modal);
     setLookAndFeel(&lookAndFeel_);
     setComponentID("resonatorEditor");
-    for (auto* button : {&resetButton_, &loadButton_, &saveButton_, &settingsButton_, &resochordTab_, &modalTab_}) addAndMakeVisible(*button);
+    for (auto* button : {&resetButton_, &loadButton_, &saveButton_, &settingsButton_, &masterTab_, &resochordTab_, &modalTab_}) addAndMakeVisible(*button);
     resetButton_.setComponentID("reset"); loadButton_.setComponentID("load");
     saveButton_.setComponentID("save"); settingsButton_.setComponentID("settings");
     resetButton_.setTooltip("Reset the running state: clears resonator tails and MIDI state to cut infinite sustains. Parameters are not changed.");
@@ -206,9 +185,11 @@ DualResonatorEditor::DualResonatorEditor(DualResonatorProcessor& processor)
         addAndMakeVisible(*globalViews_.back());
     }
     modalTab_.getProperties().set("modal", true);
+    masterTab_.setComponentID("masterTab");
+    masterTab_.onClick = [this] { showMasterPage(); };
     resochordTab_.onClick = [this] { showEnginePage(false); };
     modalTab_.onClick = [this] { showEnginePage(true); };
-    addAndMakeVisible(*resochordPage_); addAndMakeVisible(*modalPage_);
+    addAndMakeVisible(*masterPage_); addAndMakeVisible(*resochordPage_); addAndMakeVisible(*modalPage_);
     skin_ = processor_.getEditorPreferences().skin;
     lookAndFeel_.setSkin(skin_);
     showEnginePage(false);
@@ -245,7 +226,7 @@ DualResonatorEditor::DualResonatorEditor(DualResonatorProcessor& processor)
                 case ms::ui::Command::Save: choosePreset(true); break;
                 case ms::ui::Command::Clear: processor_.reset(); refreshContext(); break;
                 case ms::ui::Command::Settings: showSettings(); break;
-                case ms::ui::Command::ShowMaster: model_->showMasterPage(); break;
+                case ms::ui::Command::ShowMaster: showMasterPage(); break;
                 case ms::ui::Command::ShowResochord: showEnginePage(false); break;
                 case ms::ui::Command::ShowModal: showEnginePage(true); break;
                 case ms::ui::Command::PresetPrevious: case ms::ui::Command::PresetNext: break;   // handled by the host
@@ -289,7 +270,8 @@ ParameterControl* DualResonatorEditor::viewFor(const juce::String& parameterId) 
 {
     for (const auto& view : globalViews_) if (view->parameterId() == parameterId) return view.get();
     if (auto* view = resochordPage_->find(parameterId)) return view;
-    return modalPage_->find(parameterId);
+    if (auto* view = modalPage_->find(parameterId)) return view;
+    return masterPage_->find(parameterId);
 }
 
 void DualResonatorEditor::setSkin(int skin)
@@ -301,10 +283,15 @@ void DualResonatorEditor::setSkin(int skin)
 
 void DualResonatorEditor::syncViews()
 {
-    const bool modal = model_->showingModal();
-    resochordPage_->setVisible(!modal); modalPage_->setVisible(modal);
-    resochordTab_.setToggleState(!modal, juce::dontSendNotification); modalTab_.setToggleState(modal, juce::dontSendNotification);
+    const auto page = model_->visagePage();
+    masterPage_->setVisible(page == Page::Master);
+    resochordPage_->setVisible(page == Page::Resochord);
+    modalPage_->setVisible(page == Page::Modal);
+    masterTab_.setToggleState(page == Page::Master, juce::dontSendNotification);
+    resochordTab_.setToggleState(page == Page::Resochord, juce::dontSendNotification);
+    modalTab_.setToggleState(page == Page::Modal, juce::dontSendNotification);
     for (auto& view : globalViews_) view->syncFromModel();
+    masterPage_->sync();
     resochordPage_->sync();
     modalPage_->sync();
     if (syncedRevision_ != model_->layoutRevision()) { syncedRevision_ = model_->layoutRevision(); repaint(); }
@@ -316,10 +303,10 @@ void DualResonatorEditor::showEnginePage(bool modal)
     syncViews();
 }
 
-void DualResonatorEditor::showSection(bool modal, int section)
+void DualResonatorEditor::showMasterPage()
 {
-    if (modal) modalPage_->cancelEdits();   // section switch closes any open edit on that page
-    model_->showSection(modal, section);
+    model_->showMasterPage();
+    model_->refreshContext();
     syncViews();
 }
 
@@ -371,9 +358,11 @@ void DualResonatorEditor::resized()
     if (resochordPage_ == nullptr) return;
     resetButton_.setBounds(760, 14, 66, 30); loadButton_.setBounds(833, 14, 66, 30);
     saveButton_.setBounds(906, 14, 66, 30); settingsButton_.setBounds(979, 14, 81, 30);
-    resochordTab_.setBounds(20, 61, 150, 28); modalTab_.setBounds(178, 61, 150, 28);
+    masterTab_.setBounds(20, 61, 150, 28);
+    resochordTab_.setBounds(178, 61, 150, 28);
+    modalTab_.setBounds(336, 61, 150, 28);
     const juce::Rectangle<int> page(EditorModel::kPageX, EditorModel::kPageY, EditorModel::kPageWidth, EditorModel::kPageHeight);
-    resochordPage_->setBounds(page); modalPage_->setBounds(page);
+    masterPage_->setBounds(page); resochordPage_->setBounds(page); modalPage_->setBounds(page);
     for (auto& view : globalViews_) view->syncFromModel();
 #if MS_ENABLE_VISAGE
     if (visageHost_ != nullptr) visageHost_->setBounds(getLocalBounds());

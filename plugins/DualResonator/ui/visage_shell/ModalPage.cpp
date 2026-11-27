@@ -407,6 +407,7 @@ void addModalPage(ShellRoot& root)
     dial("modal_bright", 814, 365, 108);
     dial("modal_stretch", 939, 365, 115);
     root.addBound<Toggle>(M, "modal_freeze", { 444, 408, 100, 25 }, accent);
+    root.addBound<Knob>(M, "modal_velBright", { 570, 405, 152, 33 }, accent);
 
     root.add<Module>(M, DesignRect { 20, 449, 320, 218 }, "Resonance", accent, Glyph::Bars);
     root.add<Screen>(M, DesignRect { 30, 480, 302, 70 }).content =
