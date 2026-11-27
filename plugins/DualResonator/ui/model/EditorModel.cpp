@@ -1,5 +1,6 @@
 #include "EditorModel.h"
 
+#include <algorithm>
 #include <set>
 #include <stdexcept>
 
@@ -148,6 +149,7 @@ bool EditorModel::isPageShown(const juce::String& pageId) const
 // ---- navigation --------------------------------------------------------------------------
 void EditorModel::showEnginePage(bool modal)
 {
+    visagePage_ = modal ? ui::Page::Modal : ui::Page::Resochord;
     showingModal_ = modal;
     refreshContext();
     ++revision_;
@@ -242,6 +244,33 @@ void EditorModel::layoutResochord()
         resoColors_[index]->setBounds({ 12 + static_cast<int>(index) * 149, 442, 137, 86 });
 }
 
+bool EditorModel::isModalMidiControl(const juce::String& id) const
+{
+    return std::any_of(modalMidi.begin(), modalMidi.end(), [&id](const Field& field) { return id == field.id; });
+}
+
+bool EditorModel::modalControlAvailable(const juce::String& id) const
+{
+    const auto index = static_cast<size_t>(juce::jlimit(0, 2, modalModel_));
+    const auto contains = [&id](const Fields& fields)
+    {
+        return std::any_of(fields.begin(), fields.end(), [&id](const Field& field) { return id == field.id; });
+    };
+    return std::any_of(modalPrimary_.begin(), modalPrimary_.end(), [&id](const auto* c) { return c->parameterId() == id; })
+        || id == "modal_freeze" || contains(modalMain[index]) || contains(modalSecondary[index])
+        || contains(modalDetail[index]) || contains(modalInput)
+        || (isModalMidiControl(id) && (index == 0 || id != "modal_velBright"));
+}
+
+bool EditorModel::modalControlEnabled(const juce::String& id) const
+{
+    if (id == "modal_excFiltCut") return modalFilter_ > 0;
+    if (id == "modal_excShelfGain") return modalFilter_ == 6;
+    if (id == "modal_excPitch" || id == "modal_hammer") return midiEnabled_;
+    if (id == "modal_hardness") return midiEnabled_ && hammerEnabled_;
+    return true;
+}
+
 void EditorModel::layoutModal()
 {
     if (modal_.empty()) return;
@@ -251,12 +280,8 @@ void EditorModel::layoutModal()
     modalPrimary_[3]->setBounds({ 580, 8, 264, 72 });
     const int model = juce::jlimit(0, 2, modalModel_);
     std::set<ControlModel*> shown;
-    std::map<ControlModel*, bool> enabled;
     for (auto& entry : modal_)
-    {
         if (entry.second->bounds().isEmpty()) entry.second->setBounds({ 24, 186, 160, 80 });
-        enabled[entry.second] = true;
-    }
     const auto show = [this, &shown](const char* id, int x, int y, int w, int h, Style style = Style::Macro)
     {
         auto* c = modal_.at(id);
@@ -287,22 +312,23 @@ void EditorModel::layoutModal()
         // Fixed right column: never reflows when filter mode or model changes.
         show("modal_harmonics", 768, 180, 256, 104);
         show("modal_excFiltMode", 768, 300, 256, 64, Style::Field);
-        enabled[show("modal_excFiltCut", 768, 374, 256, 64, Style::Field)] = modalFilter_ > 0;
-        enabled[show("modal_excShelfGain", 768, 448, 256, 64, Style::Field)] = modalFilter_ == 6;
+        show("modal_excFiltCut", 768, 374, 256, 64, Style::Field);
+        show("modal_excShelfGain", 768, 448, 256, 64, Style::Field);
     }
     else
     {
         show("modal_exciter", 24, 216, 216, 32, Style::Field);
-        enabled[show("modal_excPitch", 280, 216, 216, 32, Style::Field)] = midiEnabled_;
-        enabled[show("modal_hammer", 24, 280, 232, 156)] = midiEnabled_;
-        enabled[show("modal_hardness", 280, 280, 232, 156)] = midiEnabled_ && hammerEnabled_;
+        show("modal_excPitch", 280, 216, 216, 32, Style::Field);
+        show("modal_hammer", 24, 280, 232, 156);
+        show("modal_hardness", 280, 280, 232, 156);
         if (model == 0) show("modal_velBright", 568, 280, 452, 108, Style::Field);
     }
     // Apply the final state in one pass, so a control never flickers disabled -> enabled.
     for (auto& entry : modal_)
     {
-        entry.second->setVisible(shown.count(entry.second) != 0);
-        entry.second->setEnabled(enabled[entry.second]);
+        const bool visible = shown.count(entry.second) != 0;
+        entry.second->setVisible(visible);
+        entry.second->setEnabled(!visible || modalControlEnabled(entry.first));
     }
 }
 }

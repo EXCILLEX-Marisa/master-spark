@@ -2,6 +2,7 @@
 #include <iostream>
 #include <set>
 #include <stdexcept>
+#include <string_view>
 #if JUCE_WINDOWS
 #ifndef NOMINMAX
 #define NOMINMAX
@@ -197,6 +198,7 @@ static void editingContract()
 
 #if MS_ENABLE_VISAGE
 #include "ui/ControlModelBinding.h"
+#include "ui/VisageHostComponent.h"
 
 // P2: the kit-to-model adapter keeps the host contract (balanced gestures, no writes outside a
 // gesture, disabled = inert) and maps contextual choices by index.
@@ -236,8 +238,112 @@ static void kitBindingContract()
     require(!items.empty() && items.size() == control(editor, "reso_scType").choiceItems().size(), "kit sees the chord voicings");
     chord.selectChoice(6);
     require(processor.apvts.getRawParameterValue("reso_chordTable")->load() == 7 && chord.choiceIndex() == 6, "kit choice index maps to chord table id 107");
-    require(ControlModelBinding(control(editor, "reso_combMode")).label() == "STRING MODEL", "kit label is the model title");
+    require(ControlModelBinding(control(editor, "reso_combMode")).label() == "String model", "kit label is the model title");
+
+    const auto modal = [&editor](const char* id) { return ControlModelBinding(control(editor, id), {}, {}, &editor.model()); };
+    editor.showSection(true, 0);
+    auto filter = modal("modal_excFiltMode");
+    auto cutoff = modal("modal_excFiltCut");
+    auto shelf = modal("modal_excShelfGain");
+    auto hammer = modal("modal_hammer");
+    auto hardness = modal("modal_hardness");
+    require(filter.choices() == std::vector<std::string>({ "Off", "LP", "HP", "BP", "Comb", "Formant", "Hi Shelf" }),
+            "Visage TYPE uses the host's complete filter list");
+    require(!cutoff.enabled() && !shelf.enabled() && hammer.visible() && !hammer.enabled(),
+            "ModalSynth honours filter dependencies and hides writes to the Master MIDI controls");
+    filter.selectChoice(6);
+    editor.model().refreshContext();
+    require(cutoff.enabled() && shelf.enabled(), "Visage enables cutoff and shelf after selecting Hi Shelf");
+    editor.showSection(true, 1);
+    require(cutoff.enabled() && !hardness.enabled(), "Visage ignores the JUCE fallback's section selection");
+    juce::MemoryBlock before, after;
+    processor.getPresetInformation(before);
+    editor.model().showMasterPage();
+    processor.getPresetInformation(after);
+    require(before == after && !cutoff.enabled(), "Master is navigation only and cannot edit hidden engine controls");
+    auto pitchedPulse = modal("modal_excPitch");
+    auto velBright = modal("modal_velBright");
+    for (const int pitchMode : { 0, 3 })
+        for (const bool exciter : { false, true })
+        {
+            set(processor, "modal_scMode", static_cast<float>(pitchMode));
+            set(processor, "modal_exciter", exciter ? 1.0f : 0.0f);
+            set(processor, "modal_hammer", 0.0f);
+            editor.model().refreshContext();
+            require(pitchedPulse.enabled() == exciter && hammer.enabled() == exciter && !hardness.enabled() && velBright.enabled(),
+                    "Master preserves the old UI dependencies with and without MIDI pitch mode");
+            set(processor, "modal_hammer", 0.5f);
+            editor.model().refreshContext();
+            require(hardness.enabled() == exciter, "Hardness requires the exciter and a nonzero hammer");
+        }
+    for (int model = 0; model < 3; ++model)
+    {
+        set(processor, "modal_subMode", static_cast<float>(model));
+        editor.model().refreshContext();
+        require(hammer.enabled() && pitchedPulse.enabled()
+            && modal("modal_shape").visible() == (model == 0) && modal("modal_velBright").visible() == (model == 0)
+            && modal("modal_pipe").visible() == (model == 1) && modal("modal_hitY").visible() == (model == 2),
+            "Visage uses the model-specific restored control set");
+    }
+    editor.showEnginePage(false);
+    filter.selectChoice(0);
+    require(filter.choiceIndex() == 6 && !filter.enabled() && !hammer.enabled(), "hidden pages cannot change Modal or Master parameters");
+    require(binding.zeroPosition() && std::abs(*binding.zeroPosition() - output.parameter().convertTo0to1(0)) < 0.0001f,
+            "output's signed arc uses the APVTS zero position");
 }
+#if JUCE_WINDOWS
+static void visageHostSmoke()
+{
+    auto checkHost = [](DualResonatorEditor& editor)
+    {
+        auto* host = dynamic_cast<VisageHostComponent*>(editor.findChildWithID("visageHost"));
+        require(editor.isVisageRendering() && host != nullptr, "Visage attaches by default to the editor peer");
+        RECT bounds {};
+        const auto child = static_cast<HWND>(host->visageNativeHandle());
+        require(child != nullptr && GetClientRect(child, &bounds) && bounds.right > 0 && bounds.bottom > 0,
+                "nonzero native Visage client");
+        require(std::abs(bounds.right * 2 - bounds.bottom * 3) <= 5, "Visage child is sized at 1080:720");
+        return bounds.right;
+    };
+    DualResonatorProcessor first, second;
+    juce::Component firstHost, secondHost;
+    DualResonatorEditor editor(first), other(second);
+    firstHost.setSize(1080, 720);
+    secondHost.setSize(1080, 720);
+    firstHost.addAndMakeVisible(editor);
+    secondHost.addAndMakeVisible(other);
+    firstHost.addToDesktop(0);
+    secondHost.addToDesktop(0);
+    firstHost.setVisible(true);
+    secondHost.setVisible(true);
+    checkHost(editor);
+    checkHost(other);
+    int previous = 0;
+    for (const auto scale : { 0.75f, 1.0f, 1.5f })
+    {
+        firstHost.setSize(static_cast<int>(1080 * scale), static_cast<int>(720 * scale));
+        editor.setScaleFactor(scale);
+        editor.setVisageRendererRequested(false);
+        require(!editor.isVisageRendering() && view(editor, "outputDb").isVisible(), "JUCE fallback renders");
+        editor.setVisageRendererRequested(true);
+        const int width = checkHost(editor);
+        require(width > previous, "native child follows host scaling");
+        previous = width;
+    }
+    for (int i = 0; i < 20; ++i)
+    {
+        editor.setVisible(false);
+        require(!editor.isVisageRendering(), "closing the editor detaches its child");
+        editor.setVisible(true);
+        checkHost(editor);
+        checkHost(other);
+    }
+    firstHost.removeFromDesktop();
+    secondHost.removeFromDesktop();
+    std::cout << "PASS: default Visage attachment, two live instances, 20 close/reopen cycles, 75/100/150% host scale, JUCE fallback\n";
+}
+#endif
+
 #endif
 
 static void stateContract()
@@ -379,12 +485,15 @@ static void adaptiveLayoutContract()
 static void audioContract()
 {
     for (const bool series : {false, true})
+    for (const bool exciter : {false, true})
+    for (const int pitchMode : {0, 3})
     {
         DualResonatorProcessor subject, reference;
         for (auto* processor : {&subject, &reference})
         {
             set(*processor, "routing", series ? 1.0f : 0.0f);
-            set(*processor, "modal_exciter", 1.0f);
+            set(*processor, "modal_exciter", exciter ? 1.0f : 0.0f);
+            set(*processor, "modal_scMode", static_cast<float>(pitchMode));
             processor->prepareToPlay(48000.0, 256);
         }
         DualResonatorEditor editor(subject);
@@ -395,6 +504,7 @@ static void audioContract()
                 editor.setSkin((block / 16) % 2);
                 editor.showSection((block / 16) % 2 != 0, (block / 16) % 4);
                 editor.selectString((block / 16) % 6);
+                if (block % 32 == 0) editor.model().showMasterPage();
                 editor.setSize(block % 32 ? 760 : 1120, block % 32 ? 640 : 880);
             }
             juce::AudioBuffer<float> actual(2, 256), expected(2, 256);
@@ -557,6 +667,13 @@ int main(int argc, char** argv)
     try
     {
         juce::ScopedJuceInitialiser_GUI gui;
+#if MS_ENABLE_VISAGE && JUCE_WINDOWS
+        if (argc == 2 && std::string_view(argv[1]) == "--visage-host-smoke")
+        {
+            visageHostSmoke();
+            return 0;
+        }
+#endif
         editingContract();
 #if MS_ENABLE_VISAGE
         kitBindingContract();

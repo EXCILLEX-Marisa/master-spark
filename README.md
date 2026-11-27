@@ -14,9 +14,9 @@ ModalSynth opens in Modal. The editor exposes the modal controls without a Model
 
 See the [research roadmap and experiment plans](docs/research/README.md) for the offline coupled-mode study and the longer-term development sequence.
 
-## UI redesign (in progress)
+## Windows editor
 
-A Visage (GPU) renderer with the v3 design is being built behind the `MS_ENABLE_VISAGE` CMake option; the default build still uses the JUCE editor. Status, build steps and next tasks: [docs/ui-redesign/HANDOFF.md](docs/ui-redesign/HANDOFF.md).
+Windows builds open the Visage Rev 03 editor by default, with Master Play, Resochord and ModalSynth in Carbon or Limestone. Settings can switch the current instance to JUCE. The Windows source build accepts `-JuceOnly` for a JUCE-only build. See the [Rev 03 implementation and verification](docs/ui-redesign/rev03/README.md).
 
 ## Build on Windows
 

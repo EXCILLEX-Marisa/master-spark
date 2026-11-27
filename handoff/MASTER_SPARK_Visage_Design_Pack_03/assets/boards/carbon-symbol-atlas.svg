@@ -1,0 +1,105 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="720" viewBox="0 0 1080 720" font-family="Inter, DejaVu Sans, sans-serif">
+<rect x="0" y="0" width="1080" height="720" fill="#232321" stroke="none"/>
+<g transform="translate(20 19) scale(1)" color="#F16B43" stroke="currentColor" fill="none" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="1.4" fill="currentColor"/><path d="M12 1v7M12 16v7M1 12h7M16 12h7M4 4l5 5M15 15l5 5M4 20l5-5M15 9l5-5"/></g>
+<text x="54" y="37" font-size="18" font-weight="600" fill="#E8E5DD" text-anchor="start">MASTER SPARK</text>
+<text x="1060" y="36" font-size="10" font-weight="400" fill="#B8B5AC" text-anchor="end">CARBON / DESIGN SYSTEM 03</text>
+<line x1="20" y1="56" x2="1060" y2="56" stroke="#41413D" stroke-width="1" stroke-dasharray=""/>
+<text x="20" y="94" font-size="27" font-weight="400" fill="#E8E5DD" text-anchor="start">Symbol atlas</text>
+<text x="20" y="117" font-size="11" font-weight="400" fill="#B8B5AC" text-anchor="start">One geometric language. Each symbol refers to an existing function or control.</text>
+<line x1="20" y1="144" x2="171" y2="144" stroke="#41413D" stroke-width="1" stroke-dasharray=""/>
+<text x="20" y="161" font-size="9" font-weight="400" fill="#96938A" text-anchor="start">01</text>
+<g transform="translate(69 173) scale(2.25)" color="#E8E5DD" stroke="currentColor" fill="none" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"><path d="M2 4v16M22 4v16M2 7Q7 2 12 7T22 7M2 12Q7 7 12 12T22 12M2 17Q7 12 12 17T22 17"/></g>
+<text x="96" y="255" font-size="12" font-weight="400" fill="#E8E5DD" text-anchor="middle">Strings</text>
+<line x1="194" y1="144" x2="345" y2="144" stroke="#41413D" stroke-width="1" stroke-dasharray=""/>
+<text x="194" y="161" font-size="9" font-weight="400" fill="#96938A" text-anchor="start">02</text>
+<g transform="translate(243 173) scale(2.25)" color="#E8E5DD" stroke="currentColor" fill="none" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 3L19.8 16.5L3 12Z"/><circle cx="12" cy="3" r="1.5" fill="currentColor"/><circle cx="19.8" cy="16.5" r="1.2" fill="currentColor"/><circle cx="3" cy="12" r="1.2" fill="currentColor"/></g>
+<text x="270" y="255" font-size="12" font-weight="400" fill="#E8E5DD" text-anchor="middle">Harmony</text>
+<line x1="368" y1="144" x2="519" y2="144" stroke="#41413D" stroke-width="1" stroke-dasharray=""/>
+<text x="368" y="161" font-size="9" font-weight="400" fill="#96938A" text-anchor="start">03</text>
+<g transform="translate(417 173) scale(2.25)" color="#E8E5DD" stroke="currentColor" fill="none" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5.5"/><path d="M12 1v5M12 18v5M1 12h5M18 12h5"/><circle cx="12" cy="12" r="1.4" fill="currentColor"/></g>
+<text x="444" y="255" font-size="12" font-weight="400" fill="#E8E5DD" text-anchor="middle">Feedback</text>
+<line x1="542" y1="144" x2="693" y2="144" stroke="#41413D" stroke-width="1" stroke-dasharray=""/>
+<text x="542" y="161" font-size="9" font-weight="400" fill="#96938A" text-anchor="start">04</text>
+<g transform="translate(591 173) scale(2.25)" color="#E8E5DD" stroke="currentColor" fill="none" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"><path d="M2 21h20M4 21V3M8 21V8M12 21V6M16 21V13M20 21V16"/><path d="M4 3h3M8 8h3M12 6h3M16 13h3M20 16h2"/></g>
+<text x="618" y="255" font-size="12" font-weight="400" fill="#E8E5DD" text-anchor="middle">Modes</text>
+<line x1="716" y1="144" x2="867" y2="144" stroke="#41413D" stroke-width="1" stroke-dasharray=""/>
+<text x="716" y="161" font-size="9" font-weight="400" fill="#96938A" text-anchor="start">05</text>
+<g transform="translate(765 173) scale(2.25)" color="#E8E5DD" stroke="currentColor" fill="none" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12h6l3-9 4 18 3-9h6M12 1v2M12 21v2"/></g>
+<text x="792" y="255" font-size="12" font-weight="400" fill="#E8E5DD" text-anchor="middle">Excite</text>
+<line x1="890" y1="144" x2="1041" y2="144" stroke="#41413D" stroke-width="1" stroke-dasharray=""/>
+<text x="890" y="161" font-size="9" font-weight="400" fill="#96938A" text-anchor="start">06</text>
+<g transform="translate(939 173) scale(2.25)" color="#E8E5DD" stroke="currentColor" fill="none" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"><path d="M2 18h4C12 18 12 6 22 6M2 12h20" stroke-dasharray="2 2"/><path d="M2 18h4C12 18 12 6 22 6"/><circle cx="14" cy="10" r="1.6" fill="currentColor"/></g>
+<text x="966" y="255" font-size="12" font-weight="400" fill="#E8E5DD" text-anchor="middle">Tone</text>
+<line x1="20" y1="281" x2="171" y2="281" stroke="#41413D" stroke-width="1" stroke-dasharray=""/>
+<text x="20" y="298" font-size="9" font-weight="400" fill="#96938A" text-anchor="start">07</text>
+<g transform="translate(69 310) scale(2.25)" color="#E8E5DD" stroke="currentColor" fill="none" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"><path d="M2 18a10 10 0 0 1 20 0M6 18a6 6 0 0 1 12 0M10 18a2 2 0 0 1 4 0"/><circle cx="12" cy="18" r="1.2" fill="currentColor"/></g>
+<text x="96" y="392" font-size="12" font-weight="400" fill="#E8E5DD" text-anchor="middle">Space</text>
+<line x1="194" y1="281" x2="345" y2="281" stroke="#41413D" stroke-width="1" stroke-dasharray=""/>
+<text x="194" y="298" font-size="9" font-weight="400" fill="#96938A" text-anchor="start">08</text>
+<g transform="translate(243 310) scale(2.25)" color="#E8E5DD" stroke="currentColor" fill="none" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2L22 7L12 12L2 7ZM2 12l10 5 10-5M2 17l10 5 10-5M12 2v10"/></g>
+<text x="270" y="392" font-size="12" font-weight="400" fill="#E8E5DD" text-anchor="middle">Body</text>
+<line x1="368" y1="281" x2="519" y2="281" stroke="#41413D" stroke-width="1" stroke-dasharray=""/>
+<text x="368" y="298" font-size="9" font-weight="400" fill="#96938A" text-anchor="start">09</text>
+<g transform="translate(417 310) scale(2.25)" color="#E8E5DD" stroke="currentColor" fill="none" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 1v22M1 12h22" stroke-dasharray="2 2"/><circle cx="7" cy="7" r="2.2" fill="currentColor"/><path d="M17 13l2.5 5h-5Z" fill="currentColor"/></g>
+<text x="444" y="392" font-size="12" font-weight="400" fill="#E8E5DD" text-anchor="middle">Position</text>
+<line x1="542" y1="281" x2="693" y2="281" stroke="#41413D" stroke-width="1" stroke-dasharray=""/>
+<text x="542" y="298" font-size="9" font-weight="400" fill="#96938A" text-anchor="start">10</text>
+<g transform="translate(591 310) scale(2.25)" color="#E8E5DD" stroke="currentColor" fill="none" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"><path d="M2 20h20M2 3v17M3 18Q6 18 9 7T15 7Q18 18 22 18"/><path d="M12 3v17" stroke-dasharray="2 2"/></g>
+<text x="618" y="392" font-size="12" font-weight="400" fill="#E8E5DD" text-anchor="middle">Filter</text>
+<line x1="716" y1="281" x2="867" y2="281" stroke="#41413D" stroke-width="1" stroke-dasharray=""/>
+<text x="716" y="298" font-size="9" font-weight="400" fill="#96938A" text-anchor="start">11</text>
+<g transform="translate(765 310) scale(2.25)" color="#E8E5DD" stroke="currentColor" fill="none" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="12" r="7"/><circle cx="15" cy="12" r="7"/><path d="M9 12h6"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/></g>
+<text x="792" y="392" font-size="12" font-weight="400" fill="#E8E5DD" text-anchor="middle">Blend</text>
+<line x1="890" y1="281" x2="1041" y2="281" stroke="#41413D" stroke-width="1" stroke-dasharray=""/>
+<text x="890" y="298" font-size="9" font-weight="400" fill="#96938A" text-anchor="start">12</text>
+<g transform="translate(939 310) scale(2.25)" color="#E8E5DD" stroke="currentColor" fill="none" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"><path d="M2 20V14M6 20V10M10 20V6M14 20V3M18 20V8M22 20V12" stroke-width="2"/></g>
+<text x="966" y="392" font-size="12" font-weight="400" fill="#E8E5DD" text-anchor="middle">Level</text>
+<line x1="20" y1="418" x2="171" y2="418" stroke="#41413D" stroke-width="1" stroke-dasharray=""/>
+<text x="20" y="435" font-size="9" font-weight="400" fill="#96938A" text-anchor="start">13</text>
+<g transform="translate(69 447) scale(2.25)" color="#E8E5DD" stroke="currentColor" fill="none" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"><circle cx="4" cy="12" r="2.5"/><circle cx="12" cy="12" r="2.5"/><circle cx="20" cy="12" r="2.5"/><path d="M6.5 12h3M14.5 12h3M3 4h2M11 4h2M19 4h2M3 20h2M11 20h2M19 20h2"/></g>
+<text x="96" y="529" font-size="12" font-weight="400" fill="#E8E5DD" text-anchor="middle">Model</text>
+<line x1="194" y1="418" x2="345" y2="418" stroke="#41413D" stroke-width="1" stroke-dasharray=""/>
+<text x="194" y="435" font-size="9" font-weight="400" fill="#96938A" text-anchor="start">14</text>
+<g transform="translate(243 447) scale(2.25)" color="#E8E5DD" stroke="currentColor" fill="none" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"><path d="M2 5h20v14H2ZM7 5v14M12 5v14M17 5v14"/><path d="M7 5v8M17 5v8" stroke-width="3"/></g>
+<text x="270" y="529" font-size="12" font-weight="400" fill="#E8E5DD" text-anchor="middle">Pitch</text>
+<line x1="368" y1="418" x2="519" y2="418" stroke="#41413D" stroke-width="1" stroke-dasharray=""/>
+<text x="368" y="435" font-size="9" font-weight="400" fill="#96938A" text-anchor="start">15</text>
+<g transform="translate(417 447) scale(2.25)" color="#E8E5DD" stroke="currentColor" fill="none" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"><path d="M3 19h18M3 19Q5 19 7 10Q12 1 17 10Q19 19 21 19M12 2v4"/></g>
+<text x="444" y="529" font-size="12" font-weight="400" fill="#E8E5DD" text-anchor="middle">Hammer</text>
+<line x1="542" y1="418" x2="693" y2="418" stroke="#41413D" stroke-width="1" stroke-dasharray=""/>
+<text x="542" y="435" font-size="9" font-weight="400" fill="#96938A" text-anchor="start">16</text>
+<g transform="translate(591 447) scale(2.25)" color="#E8E5DD" stroke="currentColor" fill="none" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"><path d="M2 20h20M2 20V3M3 19L12 10H22M12 10V3" stroke-linejoin="miter"/></g>
+<text x="618" y="529" font-size="12" font-weight="400" fill="#E8E5DD" text-anchor="middle">Limiter</text>
+<line x1="716" y1="418" x2="867" y2="418" stroke="#41413D" stroke-width="1" stroke-dasharray=""/>
+<text x="716" y="435" font-size="9" font-weight="400" fill="#96938A" text-anchor="start">17</text>
+<g transform="translate(765 447) scale(2.25)" color="#E8E5DD" stroke="currentColor" fill="none" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M5.6 18.4L18.4 5.6"/></g>
+<text x="792" y="529" font-size="12" font-weight="400" fill="#E8E5DD" text-anchor="middle">Bypass</text>
+<line x1="890" y1="418" x2="1041" y2="418" stroke="#41413D" stroke-width="1" stroke-dasharray=""/>
+<text x="890" y="435" font-size="9" font-weight="400" fill="#96938A" text-anchor="start">18</text>
+<g transform="translate(939 447) scale(2.25)" color="#E8E5DD" stroke="currentColor" fill="none" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="1.4" fill="currentColor"/><path d="M12 1v7M12 16v7M1 12h7M16 12h7M4 4l5 5M15 15l5 5M4 20l5-5M15 9l5-5"/></g>
+<text x="966" y="529" font-size="12" font-weight="400" fill="#E8E5DD" text-anchor="middle">Spark</text>
+<line x1="20" y1="574" x2="1060" y2="574" stroke="#41413D" stroke-width="1" stroke-dasharray=""/>
+<text x="20" y="600" font-size="10" font-weight="600" fill="#B8B5AC" text-anchor="start">COLOR ROLES</text>
+<rect x="20" y="614" width="28" height="22" fill="#E8E5DD" stroke="none"/>
+<text x="56" y="629" font-size="11" font-weight="400" fill="#E8E5DD" text-anchor="start">Ink</text>
+<text x="20" y="653" font-size="10" font-weight="400" fill="#B8B5AC" text-anchor="start">#E8E5DD</text>
+<rect x="194" y="614" width="28" height="22" fill="#78B9A4" stroke="none"/>
+<text x="230" y="629" font-size="11" font-weight="400" fill="#E8E5DD" text-anchor="start">Reso</text>
+<text x="194" y="653" font-size="10" font-weight="400" fill="#B8B5AC" text-anchor="start">#78B9A4</text>
+<rect x="368" y="614" width="28" height="22" fill="#9BACE9" stroke="none"/>
+<text x="404" y="629" font-size="11" font-weight="400" fill="#E8E5DD" text-anchor="start">Modal</text>
+<text x="368" y="653" font-size="10" font-weight="400" fill="#B8B5AC" text-anchor="start">#9BACE9</text>
+<rect x="542" y="614" width="28" height="22" fill="#F16B43" stroke="none"/>
+<text x="578" y="629" font-size="11" font-weight="400" fill="#E8E5DD" text-anchor="start">Signal</text>
+<text x="542" y="653" font-size="10" font-weight="400" fill="#B8B5AC" text-anchor="start">#F16B43</text>
+<rect x="716" y="614" width="28" height="22" fill="#D3B676" stroke="none"/>
+<text x="752" y="629" font-size="11" font-weight="400" fill="#E8E5DD" text-anchor="start">Master</text>
+<text x="716" y="653" font-size="10" font-weight="400" fill="#B8B5AC" text-anchor="start">#D3B676</text>
+<rect x="890" y="614" width="28" height="22" fill="#FF746A" stroke="none"/>
+<text x="926" y="629" font-size="11" font-weight="400" fill="#E8E5DD" text-anchor="start">Warning</text>
+<text x="890" y="653" font-size="10" font-weight="400" fill="#B8B5AC" text-anchor="start">#FF746A</text>
+<line x1="20" y1="686" x2="1060" y2="686" stroke="#41413D" stroke-width="1" stroke-dasharray=""/>
+<text x="20" y="705" font-size="9" font-weight="400" fill="#96938A" text-anchor="start">EXCILLEX / VISAGE HANDOFF</text>
+<text x="1060" y="705" font-size="9" font-weight="400" fill="#96938A" text-anchor="end">1080 × 720 / VECTOR REFERENCE</text>
+</svg>

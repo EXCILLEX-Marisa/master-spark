@@ -1,5 +1,5 @@
-// Offscreen renders of the Visage UI (no window, no JUCE): the v3 shell (P3) and the component kit
-// board (P2). Proves the screenshot path the UI contract will use in P6.
+// Offscreen renders of the Visage UI (no window, no JUCE): the production shell and component kit.
+// Page samples render with deterministic fixture parameters and telemetry.
 //   MasterSparkVisageSnapshot <output-dir>
 // Exits non-zero if any render fails, has the wrong size, or comes back blank.
 #include "visage_shell/VisageView.h"
@@ -51,13 +51,16 @@ int main(int argc, char** argv)
     live.stringPeak = { 0.5f, 0.12f, 0.9f, 0.03f, 0.0f, 0.0f };
     info.selectedString = 2;
     info.linked = true;
+    info.showRoot = true;
+    using ms::ui::Page;
     for (int skin = 0; skin < 2; ++skin)
-        for (bool modal : { false, true })
+        for (const auto page : { Page::Master, Page::Resochord, Page::Modal })
             for (float scale : { 1.0f, 2.0f })
             {
                 info.skin = skin;
-                info.modalPage = modal;
-                const auto name = std::string("shell_") + (skin ? "porcelain" : "graphite") + (modal ? "_modal_" : "_reso_")
+                info.page = page;
+                const auto name = std::string(skin ? "limestone_" : "carbon_")
+                                + (page == Page::Master ? "master_" : page == Page::Modal ? "modal_" : "reso_")
                                 + std::to_string(static_cast<int>(scale * 100)) + ".png";
                 int width = 0, height = 0;
                 const bool ok = ms::ui::VisageView::saveSnapshotPng(info, live, fonts, scale, (out / name).string(), &width, &height)
@@ -65,11 +68,24 @@ int main(int argc, char** argv)
                 report(ok, name, width, height);
             }
 
+    // Restored legacy projects use the same Modal tab with branch-specific controls.
+    info.page = Page::Modal;
+    info.skin = 0;
+    for (int model : { 1, 2 })
+    {
+        info.modalModel = model;
+        const std::string name = model == 1 ? "carbon_modal_strings_100.png" : "carbon_modal_grid_100.png";
+        int width = 0, height = 0;
+        const bool ok = ms::ui::VisageView::saveSnapshotPng(info, live, fonts, 1.0f, (out / name).string(), &width, &height)
+            && width == 1080 && height == 720;
+        report(ok, name, width, height);
+    }
+
     // Kit board (board 03 of master-spark-ui-v3.html).
     for (int skin = 0; skin < 2; ++skin)
         for (float scale : { 1.0f, 2.0f })
         {
-            const auto name = std::string("kit_") + (skin ? "porcelain" : "graphite") + "_" + std::to_string(static_cast<int>(scale * 100)) + ".png";
+            const auto name = std::string("kit_") + (skin ? "limestone" : "carbon") + "_" + std::to_string(static_cast<int>(scale * 100)) + ".png";
             int width = 0, height = 0;
             const bool ok = ms::ui::kit::saveKitBoardPng(fonts, skin, scale, (out / name).string(), &width, &height)
                 && width == static_cast<int>(1080 * scale + 0.5f) && height == static_cast<int>(720 * scale + 0.5f);

@@ -85,50 +85,6 @@ float Painter::textWidth(const std::string& s, float size, bool bold)
     return ctx_.font(size, bold).stringWidth(string.toUtf32()) / std::max(0.0001f, k_);
 }
 
-void Painter::dotGrid(float x, float y, float w, float h, float spacing, float r, float alpha)
-{
-    colour(withAlpha(theme().ink, alpha));
-    for (float yy = y + 1.5f; yy < y + h; yy += spacing)
-        for (float xx = x + 1.5f; xx < x + w; xx += spacing)
-            circle(xx, yy, r);
-}
-
-void Painter::hatch(float x, float y, float w, float h, float spacing, float alpha)
-{
-    // 45° lines x - y = c clipped to the rectangle.
-    colour(withAlpha(theme().ink, alpha));
-    for (float c = -h; c < w; c += spacing)
-    {
-        const float t0 = std::max(0.0f, -c), t1 = std::min(h, w - c);
-        if (t1 <= t0) continue;
-        segment(x + c + t0, y + t0, x + c + t1, y + t1, 1.0f, false);
-    }
-}
-
-void Painter::screenGrid(float x, float y, float w, float h)
-{
-    colour(theme().screenLine);
-    for (float xx = x + 24.0f; xx < x + w; xx += 24.0f) fill(xx, y + 1, 1.0f, h - 2);
-    for (float yy = y + 24.0f; yy < y + h; yy += 24.0f) fill(x + 1, yy, w - 2, 1.0f);
-    colour(0x0dffffff);
-    for (float yy = y + 1.0f; yy < y + h; yy += 6.0f)
-        for (float xx = x + 1.0f; xx < x + w; xx += 6.0f)
-            circle(xx, yy, 0.6f);
-}
-
-void Painter::registration(float x, float y)
-{
-    colour(withAlpha(theme().ink, 0.45f));
-    segment(x - 4, y, x + 4, y, 0.8f);
-    segment(x, y - 4, x, y + 4, 0.8f);
-}
-
-void Painter::shadowCircle(float cx, float cy, float r)
-{
-    colour(theme().shadow);
-    circle(cx, cy + 1.5f, r + 0.6f);
-}
-
 void Painter::glyph(Glyph g, float x, float y, std::uint32_t argb)
 {
     colour(argb);

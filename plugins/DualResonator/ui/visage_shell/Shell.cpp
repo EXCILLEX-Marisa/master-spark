@@ -8,23 +8,15 @@ namespace ms::ui
 {
 using namespace kit;
 
+std::string midiNoteName(int midi)
+{
+    constexpr const char* notes[] = { "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B" };
+    if (midi < 0 || midi > 127) return "—";
+    return std::string(notes[midi % 12]) + std::to_string(midi / 12 - 1);
+}
+
 namespace
 {
-constexpr float kPi = 3.14159265f;
-constexpr const char* kNotes[] = { "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B" };
-
-std::string noteName(int midi)
-{
-    if (midi < 0 || midi > 127) return "-";
-    return std::string(kNotes[midi % 12]) + std::to_string(midi / 12 - 1);
-}
-
-std::string noteForHz(float hz)
-{
-    if (!(hz > 1.0f)) return "-";
-    return noteName(static_cast<int>(std::lround(69.0 + 12.0 * std::log2(hz / 440.0))));
-}
-
 std::string fixed(float v, int decimals)
 {
     char buffer[32];
@@ -39,42 +31,45 @@ float meterFraction(float linear)
     return std::clamp((20.0f * std::log10(linear) + 48.0f) / 48.0f, 0.0f, 1.0f);
 }
 
-Token tagColour(const std::string& tag)
+std::string fitText(Painter& p, std::string value, float size, float available, bool bold = false)
 {
-    if (tag == "STRINGS") return &Theme::reso;
-    if (tag == "BODY") return &Theme::modal;
-    if (tag == "HYBRID") return &Theme::master;
-    return &Theme::ink3;
+    if (p.textWidth(value, size, bold) <= available) return value;
+    constexpr auto ellipsis = "…";
+    do
+    {
+        auto last = value.size() - 1;
+        while (last > 0 && (static_cast<unsigned char>(value[last]) & 0xc0) == 0x80) --last;
+        value.resize(last);
+    }
+    while (!value.empty() && p.textWidth(value + ellipsis, size, bold) > available);
+    return value + ellipsis;
 }
 
-// ---- header pieces ------------------------------------------------------------------------------
 class EngineTab final : public KitFrame
 {
 public:
-    EngineTab(KitContext& ctx, DesignRect r, ShellRoot& root, bool modal) : KitFrame(ctx, r), root_(root), modal_(modal) {}
+    EngineTab(KitContext& ctx, DesignRect r, ShellRoot& root, Page page, const char* label, Token accent, Command command)
+        : KitFrame(ctx, r), root_(root), page_(page), label_(label), accent_(accent), command_(command) {}
     void draw(visage::Canvas& canvas) override
     {
         Painter p(canvas, ctx_);
         const auto& t = p.theme();
-        const bool on = root_.info().modalPage == modal_;
-        const float w = rect_.w, h = rect_.h;
-        if (on) { p.colour(t.cap); p.rounded(0, 0, w, h, 4); p.colour(t.line); p.border(0, 0, w, h, 4, 1.0f); }
-        p.text(modal_ ? "MODALSYNTH" : "RESOCHORD", w * 0.5f, 18.0f, 11.0f, on ? t.ink : t.ink2, Align::Centre, on);
-        if (on) { p.colour(modal_ ? t.modal : t.reso); p.rounded(14, h - 4, w - 28, 3, 1.5f); }
-        const bool awake = modal_ ? root_.live().modalAwake : root_.live().resochordAwake;
-        if (!awake && !root_.live().bypassed) p.text("SLEEP", w - 6, 10, 7.0f, t.ink3, Align::Right, true);
+        const bool selected = root_.info().page == page_;
+        p.colour(t.line); p.fill(0, 7, 1, rect_.h - 15);
+        p.text(label_, rect_.w * 0.5f, 31, 13, selected ? t.ink : t.ink2, Align::Centre, selected);
+        if (selected) { p.colour(t.*accent_); p.fill(0, rect_.h - 3, rect_.w, 2); }
     }
     void mouseDown(const visage::MouseEvent& e) override
     {
-        if (e.isLeftButton() && root_.callbacks().onCommand) root_.callbacks().onCommand(modal_ ? Command::ShowModal : Command::ShowResochord);
+        if (e.isLeftButton() && root_.callbacks().onCommand) root_.callbacks().onCommand(command_);
     }
-    void mouseEnter(const visage::MouseEvent&) override
-    {
-        ctx_.hover(modal_ ? "MODALSYNTH" : "RESOCHORD", "Show this engine's page. At a Blend endpoint the idle engine sleeps to save CPU.");
-    }
+    void mouseEnter(const visage::MouseEvent&) override { ctx_.hover({}, {}); }
 private:
     ShellRoot& root_;
-    bool modal_;
+    Page page_;
+    const char* label_;
+    Token accent_;
+    Command command_;
 };
 
 class HeaderButton final : public KitFrame
@@ -87,19 +82,8 @@ public:
         Painter p(canvas, ctx_);
         const auto& t = p.theme();
         const float w = rect_.w, h = rect_.h;
-        p.colour(pressed_ ? t.surface2 : t.cap);
-        p.rounded(0, 0, w, h, 4);
-        p.colour(hover_ ? t.ink3 : t.line);
-        p.border(0, 0, w, h, 4, 1.0f);
-        if (command_ == Command::Settings)
-        {
-            p.colour(t.ink2);
-            p.ring(14, h * 0.5f, 5, 1.5f);
-            p.circle(14, h * 0.5f, 1.6f);
-            p.text(std::to_string(root_.info().uiScalePercent) + " %", 26, h * 0.5f + 4, 9.5f, t.ink, Align::Left, true);
-        }
-        else
-            p.text(label_, w * 0.5f, h * 0.5f + 4, 9.5f, t.ink, Align::Centre, true);
+        if (pressed_ || hover_) { p.colour(t.surface2); p.fill(0, 0, w, h); }
+        p.text(label_, w * 0.5f, h * 0.5f + 4, 11, t.ink, Align::Centre, true);
     }
     void mouseDown(const visage::MouseEvent& e) override { pressed_ = e.isLeftButton(); redraw(); }
     void mouseUp(const visage::MouseEvent& e) override
@@ -129,24 +113,12 @@ public:
         const auto& t = p.theme();
         const auto& info = root_.info();
         const float w = rect_.w, h = rect_.h;
-        p.colour(t.screen);
-        p.rounded(0, 0, w, h, 4);
-        p.colour(0x0dffffff);
-        for (float yy = 2; yy < h - 1; yy += 6) for (float xx = 2; xx < w - 1; xx += 6) p.circle(xx, yy, 0.6f);
-        p.colour(t.screenDim);
-        p.canvas().triangleLeft(9.0f * p.k(), 9.5f * p.k(), 7.0f * p.k());
-        p.canvas().triangleRight((w - 16.0f) * p.k(), 9.5f * p.k(), 7.0f * p.k());
+        p.colour(t.line); p.fill(0, 0, 1, h); p.fill(w - 1, 0, 1, h);
+        p.text("‹", 16, h * 0.5f + 6, 18, t.ink, Align::Centre);
+        p.text("›", w - 16, h * 0.5f + 6, 18, t.ink, Align::Centre);
         const bool listed = info.presetIndex >= 0 && info.presetIndex < static_cast<int>(info.presets.size());
-        const auto& item = listed ? info.presets[static_cast<size_t>(info.presetIndex)] : PresetItem {};
-        const std::string tag = listed ? item.tag : "INIT";
-        const float chipW = std::max(36.0f, p.textWidth(tag, 8.5f, true) + 14.0f);
-        p.colour(withAlpha(t.*tagColour(tag), 0.9f));
-        p.rounded(30, 7, chipW, 16, 3);
-        p.text(tag, 30 + chipW * 0.5f, 18.5f, 8.5f, 0xffffffff, Align::Centre, true);
-        p.text(listed ? item.name : info.presetName, 40 + chipW, 19.5f, 13.0f, t.screenText, Align::Left, true);
-        if (listed)
-            p.text((item.factory ? "factory  " : "user  ") + std::to_string(info.presetIndex + 1) + "/" + std::to_string(info.presets.size()),
-                   w - 26, 19, 9.0f, t.screenDim, Align::Right);
+        const auto& name = listed ? info.presets[static_cast<size_t>(info.presetIndex)].name : info.presetName;
+        p.text(fitText(p, name, 13, w - 64, true), w * 0.5f, h * 0.5f + 5, 13, t.ink, Align::Centre, true);
     }
     void mouseDown(const visage::MouseEvent& e) override
     {
@@ -185,99 +157,6 @@ private:
     ShellRoot& root_;
 };
 
-// ---- master column pieces -----------------------------------------------------------------------
-class BlendReadout final : public KitFrame
-{
-public:
-    BlendReadout(KitContext& ctx, DesignRect r, Binding& blend) : KitFrame(ctx, r), blend_(blend) { setIgnoresMouseEvents(true, false); }
-    void draw(visage::Canvas& canvas) override
-    {
-        Painter p(canvas, ctx_);
-        const auto& t = p.theme();
-        const float w = rect_.w, h = rect_.h, v = std::clamp(blend_.normalised(), 0.0f, 1.0f);
-        p.colour(t.screen);
-        p.rounded(0, 0, w, h, 4);
-        p.colour(t.line);
-        p.border(0, 0, w, h, 4, 1.0f);
-        const auto r = std::to_string(static_cast<int>(std::lround((1.0f - v) * 100.0f)));
-        const auto m = std::to_string(static_cast<int>(std::lround(v * 100.0f)));
-        p.text(r, 12, h * 0.5f + 7, 20.0f, t.reso, Align::Left, true);
-        const float rw = p.textWidth(r, 20.0f, true);
-        p.text("/", 18 + rw, h * 0.5f + 7, 20.0f, t.screenDim, Align::Left, true);
-        p.text(m, 32 + rw, h * 0.5f + 7, 20.0f, t.modal, Align::Left, true);
-        p.text("R / M", w - 9, h * 0.5f + 5, 9.5f, t.master, Align::Right, true);
-    }
-private:
-    Binding& blend_;
-};
-
-class MeterPanel final : public KitFrame
-{
-public:
-    MeterPanel(KitContext& ctx, DesignRect r, ShellRoot& root) : KitFrame(ctx, r), root_(root) { setIgnoresMouseEvents(true, false); }
-    void draw(visage::Canvas& canvas) override
-    {
-        Painter p(canvas, ctx_);
-        const auto& t = p.theme();
-        const float w = rect_.w, h = rect_.h;
-        p.colour(t.screen);
-        p.rounded(0, 0, w, h, 5);
-        p.screenGrid(0, 0, w, h);
-        p.colour(t.line);
-        p.border(0, 0, w, h, 5, 1.0f);
-        // Two 24-segment bars, -48..0 dBFS.
-        constexpr int kSegments = 24;
-        const float top = 20, bottom = h - 10, segH = (bottom - top) / kSegments;
-        for (int ch = 0; ch < 2; ++ch)
-            for (int i = 0; i < kSegments; ++i)
-            {
-                const bool on = static_cast<float>(i) / kSegments < root_.meterLevels()[static_cast<size_t>(ch)] - 1e-4f;
-                const auto colour = i >= 21 ? t.coral : i >= 17 ? t.yellow : t.reso;
-                p.colour(on ? colour : t.screenLine);
-                p.rounded(24.0f + static_cast<float>(ch) * 20.0f, bottom - static_cast<float>(i + 1) * segH + 1, 14, segH - 1.8f, 1);
-            }
-        p.text("L", 31, 14, 7.5f, t.screenDim, Align::Centre, true);
-        p.text("R", 51, 14, 7.5f, t.screenDim, Align::Centre, true);
-        const std::pair<const char*, float> ticks[] { { "0", 0 }, { "-6", -6 }, { "-12", -12 }, { "-24", -24 }, { "-48", -48 } };
-        for (const auto& tick : ticks)
-            p.text(tick.first, 72, bottom - (tick.second + 48.0f) / 48.0f * (bottom - top) + 3, 7.5f, t.screenDim);
-        // Gain reduction bar, 0..-12 dB downwards.
-        p.text("GR", 108, 14, 8.0f, t.screenDim, Align::Left, true);
-        p.colour(t.screenLine);
-        p.rounded(112, top, 10, bottom - top, 2);
-        const float gr = std::clamp(-root_.meterGr() / 12.0f, 0.0f, 1.0f);
-        if (gr > 0) { p.colour(t.master); p.rounded(112, top, 10, (bottom - top) * gr, 2); }
-        p.text(fixed(root_.meterGr(), 1), 132, top + 10, 8.5f, gr > 0 ? t.master : t.screenDim);
-        const float level = std::max(root_.meterLevels()[0], root_.meterLevels()[1]);
-        const std::string dbfs = level > 0 ? fixed(level * 48.0f - 48.0f, 1) + " dBFS" : "-inf dBFS";
-        p.text(dbfs, 132, bottom - 2, 8.5f, t.screenText);
-    }
-private:
-    ShellRoot& root_;
-};
-
-class EngineLine final : public KitFrame
-{
-public:
-    EngineLine(KitContext& ctx, DesignRect r, ShellRoot& root) : KitFrame(ctx, r), root_(root) { setIgnoresMouseEvents(true, false); }
-    void draw(visage::Canvas& canvas) override
-    {
-        Painter p(canvas, ctx_);
-        const auto& t = p.theme();
-        const auto& live = root_.live();
-        p.text("ENGINES", 0, 12, 8.0f, t.ink2, Align::Left, true);
-        p.colour(live.resochordAwake ? t.reso : t.ink3);
-        p.circle(58, 9, 3);
-        p.text(live.resochordAwake ? "R active" : "R sleep", 65, 12, 8.5f, t.ink, Align::Left, true);
-        p.colour(live.modalAwake ? t.modal : t.ink3);
-        p.circle(122, 9, 3);
-        p.text(live.modalAwake ? "M active" : "M sleep", 129, 12, 8.5f, t.ink, Align::Left, true);
-        if (live.bypassed) p.text("BYPASSED", rect_.w, 12, 8.0f, t.coral, Align::Right, true);
-    }
-private:
-    ShellRoot& root_;
-};
-
 class StatusBar final : public KitFrame
 {
 public:
@@ -288,124 +167,60 @@ public:
         const auto& t = p.theme();
         const auto& info = root_.info();
         const auto& live = root_.live();
-        p.colour(t.header);
-        p.fill(0, 0, rect_.w, rect_.h);
-        p.colour(t.line);
-        p.fill(0, 0, rect_.w, 1);
-        const auto accent = info.modalPage ? t.modal : t.reso;
-        p.colour(accent);
-        p.fill(0, 0, 4, rect_.h);
+        const bool master = info.page == Page::Master;
         const bool host = !info.statusTitle.empty();
-        const bool hovering = !root_.hoverTitle().empty();
-        const std::string title = host ? info.statusTitle : hovering ? root_.hoverTitle() : std::string("READY");
-        const std::string text = host ? info.statusText : hovering ? root_.hoverText()
-                                                                  : std::string("Hover a control for help. Double-click a value to type it.");
-        p.text(title, 14, 17, 10.0f, host ? t.coral : t.ink, Align::Left, true);
-        const float textX = 14 + p.textWidth(title, 10.0f, true) + 12, available = 810.0f - textX;
-        std::string shown = text;
-        if (p.textWidth(shown, 10.0f, false) > available)
+        const float left = master ? 740 : 890;
+        p.text(live.lastNote >= 0 ? "MIDI " + midiNoteName(live.lastNote) : "MIDI —", left, 27, 10, t.ink);
+        const auto rate = live.sampleRate > 0 ? fixed(live.sampleRate / 1000, std::fmod(live.sampleRate, 1000) == 0 ? 0 : 1) + " kHz" : "—";
+        p.text(rate, master ? 900 : 969, 27, 10, t.ink, Align::Centre);
+        p.text("CPU " + fixed(live.load * 100, 1) + " %", 1060, 27, 10, t.ink, Align::Right);
+        if (!master)
         {
-            // Trim at a word boundary until it fits, then mark the cut.
-            while (!shown.empty() && p.textWidth(shown + "...", 10.0f, false) > available)
-            {
-                const auto space = shown.find_last_of(' ');
-                shown.resize(space == std::string::npos ? shown.size() - 1 : space);
-            }
-            shown += "...";
+            p.text("Out L / R", 648, 15, 10, t.ink2);
+            drawPeakBars(p, root_, 648, 22, 129, 3, 5);
+            p.text(peakText(root_), 880, 28, 10, t.ink, Align::Right);
+            p.text(live.bypassed ? "Bypassed" : info.page == Page::Modal ? "ModalSynth" : "Resochord", 20, 27, 12,
+                   live.bypassed ? t.coral : t.ink2, Align::Left, true);
         }
-        p.text(shown, textX, 17, 10.0f, t.ink2);
-        const bool note = live.lastNote >= 0;
-        p.colour(note ? t.master : t.ink3);
-        p.circle(830, 13, 3.5f);
-        p.text(note ? "MIDI " + noteName(live.lastNote) + "  " + std::to_string(live.lastVelocity) : "MIDI  -", 840, 17, 9.5f, t.ink2);
-        p.text("v" + info.version, 960, 17, 9.5f, t.ink3);
-        p.text("CPU " + fixed(live.load * 100.0f, 1) + " %", rect_.w - 14, 17, 9.5f, t.ink2, Align::Right);
-    }
-private:
-    ShellRoot& root_;
-};
-
-// Engine page area until P4/P5: live strings (Resochord) or a pointer to the JUCE page.
-class PagePlaceholder final : public KitFrame
-{
-public:
-    PagePlaceholder(KitContext& ctx, DesignRect r, ShellRoot& root) : KitFrame(ctx, r), root_(root) { setIgnoresMouseEvents(true, false); }
-    void draw(visage::Canvas& canvas) override
-    {
-        Painter p(canvas, ctx_);
-        const auto& t = p.theme();
-        const bool modal = root_.info().modalPage;
-        const float w = rect_.w, h = rect_.h;
-        p.colour(t.screen);
-        p.rounded(0, 0, w, h, 5);
-        p.screenGrid(0, 0, w, h);
-        p.colour(t.line);
-        p.border(0, 0, w, h, 5, 1.0f);
-        p.text(modal ? "MODES" : "STRINGS", 14, 22, 10.0f, t.screenText, Align::Left, true);
-        p.text(modal ? "ModalSynth page arrives in P5. Settings > Renderer > JUCE edits it meanwhile."
-                     : "Resochord page arrives in P4. Settings > Renderer > JUCE edits it meanwhile.",
-               w - 14, 22, 9.0f, t.screenDim, Align::Right);
-        if (modal) return;
-        const auto& live = root_.live();
-        const float x0 = 128, x1 = w - 60;
-        for (int i = 0; i < 6; ++i)
+        else if (live.bypassed)
+            p.text("Bypassed", 688, 27, 10, t.coral, Align::Right);
+        const auto& help = host ? info.statusText : root_.hoverText();
+        const auto& title = host ? info.statusTitle : root_.hoverTitle();
+        if (!title.empty() && !help.empty())
         {
-            const float y = 70.0f + static_cast<float>(i) * 80.0f;
-            const bool on = live.stringOn[static_cast<size_t>(i)];
-            const float hz = live.stringHz[static_cast<size_t>(i)];
-            p.colour(on ? t.reso : t.screenLine);
-            p.circle(20, y, 4);
-            p.text(std::to_string(i + 1), 34, y + 4, 9.0f, t.screenDim, Align::Left, true);
-            p.text(noteForHz(hz), 48, y + 5, 13.0f, on ? t.screenText : t.screenDim, Align::Left, true);
-            p.text(fixed(hz, 1), x0 - 10, y + 4, 9.0f, t.screenDim, Align::Right);
-            std::vector<float> pts;
-            const int halfWaves = 2 + i;
-            for (int s = 0; s <= 120; ++s)
-            {
-                const float u = static_cast<float>(s) / 120.0f;
-                pts.push_back(x0 + (x1 - x0) * u);
-                pts.push_back(y - (on ? 9.0f : 0.0f) * std::sin(kPi * u) * std::sin(kPi * static_cast<float>(halfWaves) * u));
-            }
-            p.polyline(pts, 1.5f, on ? t.reso : t.screenLine, on);
+            // A single transient help line in the footer, below the control readouts.
+            const float x = master ? 740.0f : 20.0f;
+            const float y = master ? 40.0f : 42.0f;
+            p.text(fitText(p, title + " · " + help, 9, master ? 320.0f : 860.0f),
+                   x, y, 9, host ? t.coral : t.ink2);
         }
-    }
-private:
-    ShellRoot& root_;
-};
-
-// Output scope inside the master column.
-class Scope final : public KitFrame
-{
-public:
-    Scope(KitContext& ctx, DesignRect r, ShellRoot& root) : KitFrame(ctx, r), root_(root) { setIgnoresMouseEvents(true, false); }
-    void draw(visage::Canvas& canvas) override
-    {
-        Painter p(canvas, ctx_);
-        const auto& t = p.theme();
-        const float w = rect_.w, h = rect_.h;
-        p.colour(t.screen);
-        p.rounded(0, 0, w, h, 5);
-        p.screenGrid(0, 0, w, h);
-        p.colour(t.line);
-        p.border(0, 0, w, h, 5, 1.0f);
-        p.text("OUT", 6, 12, 8.0f, t.screenDim, Align::Left, true);
-        const auto& scope = root_.live().scope;
-        if (scope.size() < 2) return;
-        std::vector<float> pts;
-        const float mid = h * 0.5f + 4, amp = h * 0.42f;
-        for (size_t i = 0; i < scope.size(); ++i)
-        {
-            pts.push_back(4.0f + (w - 8.0f) * static_cast<float>(i) / static_cast<float>(scope.size() - 1));
-            pts.push_back(mid - std::clamp(scope[i], -1.0f, 1.0f) * amp);
-        }
-        p.polyline(pts, 1.4f, t.reso, true);
     }
 private:
     ShellRoot& root_;
 };
 }
 
-// ---- root ---------------------------------------------------------------------------------------
+void drawPeakBars(Painter& p, const ShellRoot& root, float x, float y, float w, float height, float rowGap)
+{
+    const auto& t = p.theme();
+    constexpr int segments = 24;
+    const float step = w / segments;
+    for (size_t ch = 0; ch < 2; ++ch)
+        for (int i = 0; i < segments; ++i)
+        {
+            const bool on = static_cast<float>(i) / segments < root.meterLevels()[ch] - 0.0001f;
+            p.colour(on ? t.master : t.line);
+            p.fill(x + static_cast<float>(i) * step, y + static_cast<float>(ch) * rowGap, step - 1.4f, height);
+        }
+}
+
+std::string peakText(const ShellRoot& root)
+{
+    const auto& peak = root.live().peak;
+    const float linear = std::max(peak[0], peak[1]);
+    return linear > 0 ? fixed(20 * std::log10(linear), 1) + " dBFS" : "−∞ dBFS";
+}
+
 ShellRoot::ShellRoot(KitContext& ctx, ShellBindings bindings, ShellCallbacks callbacks)
     : ctx_(ctx), bindings_(bindings), callbacks_(std::move(callbacks))
 {
@@ -415,55 +230,44 @@ ShellRoot::ShellRoot(KitContext& ctx, ShellBindings bindings, ShellCallbacks cal
         hoverText_ = help;
         if (statusBar_) statusBar_->redraw();
     };
-    const auto G = Page::Global;
-    add<EngineTab>(G, DesignRect { 232, 9, 118, 28 }, *this, false);
-    add<EngineTab>(G, DesignRect { 356, 9, 118, 28 }, *this, true);
-    add<PresetBrowser>(G, DesignRect { 498, 8, 330, 30 }, *this);
-    add<HeaderButton>(G, DesignRect { 842, 10, 46, 26 }, *this, "LOAD", Command::Load, "Load a .resonator sound preset. The appearance is kept.");
-    add<HeaderButton>(G, DesignRect { 894, 10, 46, 26 }, *this, "SAVE", Command::Save, "Save the sound as a .resonator preset.");
-    add<HeaderButton>(G, DesignRect { 946, 10, 46, 26 }, *this, "CLEAR", Command::Clear,
-                      "Clears resonator tails and MIDI state to cut infinite sustains. Parameters are not changed.");
-    add<HeaderButton>(G, DesignRect { 998, 10, 70, 26 }, *this, "SETTINGS", Command::Settings, "Skin, UI scale and renderer for this instance.");
+    const auto global = Page::Global;
+    add<EngineTab>(global, DesignRect { 246, 0, 134, 54 }, *this, Page::Master, "Master Play", &Theme::master, Command::ShowMaster);
+    add<EngineTab>(global, DesignRect { 380, 0, 134, 54 }, *this, Page::Resochord, "Resochord", &Theme::reso, Command::ShowResochord);
+    add<EngineTab>(global, DesignRect { 514, 0, 134, 54 }, *this, Page::Modal, "ModalSynth", &Theme::modal, Command::ShowModal);
+    add<PresetBrowser>(global, DesignRect { 648, 9, 166, 36 }, *this);
+    add<HeaderButton>(global, DesignRect { 819, 7, 56, 40 }, *this, "Load", Command::Load, "Load a .resonator preset.");
+    add<HeaderButton>(global, DesignRect { 877, 7, 56, 40 }, *this, "Save", Command::Save, "Save the sound as a .resonator preset.");
+    add<HeaderButton>(global, DesignRect { 935, 7, 64, 40 }, *this, "Clear", Command::Clear, "Clear resonator tails and MIDI state.");
+    add<HeaderButton>(global, DesignRect { 1000, 7, 69, 40 }, *this, "Settings", Command::Settings, "Theme, UI scale and renderer.");
 
+    addMasterPage(*this);
     addResochordPage(*this);
-    add<PagePlaceholder>(Page::Modal, DesignRect { 12, 56, 830, 632 }, *this);
+    addModalPage(*this);
 
-    // MASTER column (x 850..1068).
-    add<Module>(G, DesignRect { 850, 56, 218, 632 }, "MASTER", "M", &Theme::master, Glyph::Spark);
+    statusBar_ = &add<StatusBar>(global, DesignRect { 0, 676, 1080, 44 }, *this);
+    const auto engines = Page::EngineFooter;
     if (bindings_.blend)
-    {
-        KnobSpec blend;
-        blend.diameter = 84;
-        blend.accent = &Theme::reso;
-        blend.gradientTo = &Theme::modal;
-        blend.trackWidth = 6;
-        blend.bigLabel = true;
-        blend.showValue = false;
-        add<Knob>(G, 959.0f, 152.0f, blend, *bindings_.blend);
-        add<BlendReadout>(G, DesignRect { 884, 226, 150, 30 }, *bindings_.blend);
-    }
-    add<Scope>(G, DesignRect { 862, 266, 194, 64 }, *this);
+        add<Knob>(engines, DesignRect { 248, 680, 172, 34 }, *bindings_.blend, &Theme::master, ControlFace::BlendTrack);
     if (bindings_.mix)
     {
-        KnobSpec mix; mix.accent = &Theme::master; mix.dot = &Theme::master;
-        add<Knob>(G, 910.0f, 380.0f, mix, *bindings_.mix);
+        add<Knob>(Page::Master, DesignRect { 134, 680, 112, 34 }, *bindings_.mix, &Theme::master);
+        add<Knob>(engines, DesignRect { 451, 680, 85, 34 }, *bindings_.mix, &Theme::master);
     }
     if (bindings_.output)
     {
-        KnobSpec out; out.accent = &Theme::master; out.dot = &Theme::master; out.bipolar = true;
-        add<Knob>(G, 1008.0f, 380.0f, out, *bindings_.output);
+        add<Knob>(Page::Master, DesignRect { 494, 680, 112, 34 }, *bindings_.output, &Theme::master);
+        add<Knob>(engines, DesignRect { 551, 680, 80, 34 }, *bindings_.output, &Theme::master);
     }
-    add<MeterPanel>(G, DesignRect { 862, 446, 194, 140 }, *this);
-    if (bindings_.limiter) add<Toggle>(G, DesignRect { 864, 598, 90, 20 }, *bindings_.limiter, &Theme::master);
-    if (bindings_.bypass) add<Toggle>(G, DesignRect { 962, 598, 92, 20 }, *bindings_.bypass, &Theme::coral);
-    add<EngineLine>(G, DesignRect { 864, 640, 190, 18 }, *this);
-    statusBar_ = &add<StatusBar>(G, DesignRect { 0, 694, 1080, 26 }, *this);
 }
 
 ShellRoot::~ShellRoot()
 {
     ctx_.onHover = nullptr;
-    for (auto& frame : frames_) removeChild(frame.get());
+    for (auto& frame : frames_)
+    {
+        frame->cancelInteraction();
+        removeChild(frame.get());
+    }
 }
 
 void ShellRoot::resized()
@@ -472,12 +276,30 @@ void ShellRoot::resized()
     for (auto& frame : frames_) frame->layout();
 }
 
+void ShellRoot::followVisibility(kit::KitFrame& frame, const kit::Binding& binding)
+{
+    visibilityBindings_.emplace(&frame, &binding);
+}
+
+bool ShellRoot::isPageVisible(Page page) const noexcept
+{
+    return page == Page::Global || page == info_.page || (page == Page::EngineFooter && info_.page != Page::Master);
+}
+
 void ShellRoot::updatePageVisibility()
 {
     for (size_t i = 0; i < frames_.size(); ++i)
     {
-        const bool visible = pages_[i] == Page::Global || (pages_[i] == Page::Modal) == info_.modalPage;
-        if (frames_[i]->isVisible() != visible) frames_[i]->setVisible(visible);
+        auto& frame = *frames_[i];
+        const auto found = visibilityBindings_.find(&frame);
+        const bool available = found == visibilityBindings_.end() || found->second->visible();
+        const bool onPage = isPageVisible(pages_[i]);
+        const bool visible = available && onPage;
+        if (frame.isVisible() != visible)
+        {
+            if (!visible) frame.cancelInteraction();
+            frame.setVisible(visible);
+        }
     }
 }
 
@@ -498,28 +320,30 @@ void ShellRoot::draw(visage::Canvas& canvas)
     const auto& t = p.theme();
     p.colour(t.bg);
     p.fill(0, 0, 1080, 720);
-    p.dotGrid(0, 50, 1080, 644);
-    // Header bar with the MI hatch strip and the spark mark.
-    p.colour(t.header);
-    p.fill(0, 0, 1080, 46);
     p.colour(t.line);
-    p.fill(0, 46, 1080, 1);
-    p.hatch(0, 47, 1080, 4);
-    p.colour(t.master);
-    p.ring(24, 23, 6.5f, 1.8f);
-    for (int i = 0; i < 8; ++i)
+    p.fill(0, 53, 1080, 1);
+    p.fill(0, 676, 1080, 1);
+    if (info_.page == Page::Master)
     {
-        const float a = static_cast<float>(i) * kPi / 4.0f, r0 = 9.0f, r1 = i % 2 ? 11.0f : 13.0f;
-        p.segment(24 + r0 * std::sin(a), 23 - r0 * std::cos(a), 24 + r1 * std::sin(a), 23 - r1 * std::cos(a), 1.4f);
+        p.fill(20, 398, 1040, 1);
+        for (float divider : { 360.0f, 720.0f })
+        {
+            p.fill(divider, 76, 1, 584);
+            p.fill(divider, 683, 1, 30);
+        }
     }
-    p.text("MASTER SPARK", 44, 28, 15.0f, t.ink, Align::Left, true);
-    p.text("excillex", 166, 28, 9.5f, t.ink2);
+    p.glyph(Glyph::Spark, 17, 25, t.master);
+    p.text("MASTER SPARK", 44, 32, 18, t.ink, Align::Left, true);
 }
 
 void ShellRoot::setInfo(const ShellInfo& info)
 {
     if (info == info_) return;
     const bool skinChanged = info.skin != info_.skin;
+    if (info.page != info_.page || info.modalModel != info_.modalModel)
+        for (size_t i = 0; i < frames_.size(); ++i)
+            frames_[i]->cancelInteraction();
+    if (info.page != info_.page) { hoverTitle_.clear(); hoverText_.clear(); }
     info_ = info;
     ctx_.skin = info.skin;
     updatePageVisibility();
@@ -537,6 +361,9 @@ void ShellRoot::setLive(const ShellLive& live)
     if (grDisplay_ > -0.05f) grDisplay_ = 0.0f;
     // String energy: loop peak on a -48..0 dB scale, slower release so tails read as ringing.
     for (size_t i = 0; i < 6; ++i) energy_[i] = std::max(meterFraction(live.stringPeak[i]), energy_[i] * 0.86f);
+    // A host change can disable a control while the mouse is still held on it.
+    for (const auto& [frame, binding] : visibilityBindings_)
+        if (frame->isVisible() && !binding->enabled()) frame->cancelInteraction();
     // Value widgets read their bindings when drawn; host automation needs a repaint.
     for (auto& frame : frames_) if (frame->isVisible()) frame->redraw();
 }

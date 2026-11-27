@@ -1,6 +1,7 @@
 #pragma once
 // Parameter-facing interface of every kit widget. The kit never sees JUCE: the plugin implements
 // this over ms::model::ControlModel (ui/ControlModelBinding.*); demos and tests use StaticBinding.
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -13,6 +14,9 @@ class Binding
 public:
     virtual ~Binding() = default;
     virtual float normalised() const = 0;               // 0..1
+    virtual float plainValue() const { return normalised(); }
+    virtual std::optional<float> zeroPosition() const { return std::nullopt; }
+    virtual bool visible() const { return true; }
     virtual std::string label() const = 0;              // short title drawn by the widget
     virtual std::string valueText() const = 0;          // "-7.2 dB", "Plate / Beam 0.37"
     virtual std::string secondaryText() const { return {}; }   // readout sub line, e.g. "G4 +0"
@@ -42,9 +46,18 @@ public:
     StaticBinding& withChoices(std::vector<std::string> items, int index) { choices_ = std::move(items); index_ = index; return *this; }
     StaticBinding& withSecondary(std::string s) { secondary_ = std::move(s); return *this; }
     StaticBinding& disabled() { enabled_ = false; return *this; }
+    StaticBinding& setVisible(bool visible) { visible_ = visible; return *this; }
+    StaticBinding& withRange(float low, float high) { low_ = low; high_ = high; return *this; }
     StaticBinding& withInputError() { error_ = true; return *this; }
 
     float normalised() const override { return value_; }
+    float plainValue() const override { return index_ < 0 ? low_ + (high_ - low_) * value_ : static_cast<float>(index_); }
+    std::optional<float> zeroPosition() const override
+    {
+        if (low_ < 0 && high_ > 0) return -low_ / (high_ - low_);
+        return std::nullopt;
+    }
+    bool visible() const override { return visible_; }
     std::string label() const override { return label_; }
     std::string valueText() const override { return text_; }
     std::string secondaryText() const override { return secondary_; }
@@ -64,10 +77,10 @@ public:
     DesignRect lastEditRect;
 private:
     std::string label_;
-    float value_;
+    float value_, low_ = 0.0f, high_ = 1.0f;
     std::string text_, secondary_;
     std::vector<std::string> choices_;
     int index_ = -1;
-    bool enabled_ = true, error_ = false;
+    bool enabled_ = true, visible_ = true, error_ = false;
 };
 }

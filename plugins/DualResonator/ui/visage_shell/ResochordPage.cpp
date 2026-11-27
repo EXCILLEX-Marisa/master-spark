@@ -1,7 +1,3 @@
-// v3 Resochord page (P4). Board 01 of docs/ui-redesign/mockups/master-spark-ui-v3.html:
-// strings screen (six strings, energy waves, on-screen On LED / level bar / pickup handle,
-// two-octave keyboard), PITCH, STRING n inspector, MODEL / EXCITE / TONE / SPACE with mini screens.
-// Every control is a kit::Binding found by parameter id; nothing here knows about JUCE.
 #include "Shell.h"
 
 #include <algorithm>
@@ -15,21 +11,14 @@ using namespace kit;
 namespace
 {
 constexpr float kPi = 3.14159265f;
-constexpr float kX = 12, kY = 56;              // page origin (design space)
-constexpr float kWaveX0 = kX + 128, kWaveX1 = kX + 640;
-constexpr float kLevelX = kX + 686, kLevelW = 110;
+constexpr float kX = 20, kY = 64;
+constexpr float kWaveX0 = 171, kWaveX1 = 591;
+constexpr float kLevelX = 650, kLevelW = 53;
 
 std::string stringId(int string, const char* field) { return "reso_c" + std::to_string(string + 1) + field; }
 std::string detuneId(int string) { return "reso_det" + std::to_string(string + 1); }
 
 int midiForHz(float hz) { return hz > 1.0f ? static_cast<int>(std::lround(69.0 + 12.0 * std::log2(hz / 440.0))) : -1; }
-
-std::string noteName(int midi)
-{
-    static constexpr const char* names[] { "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B" };
-    if (midi < 0 || midi > 127) return "-";
-    return std::string(names[midi % 12]) + std::to_string(midi / 12 - 1);
-}
 
 std::string fixed(float v, int decimals)
 {
@@ -38,7 +27,7 @@ std::string fixed(float v, int decimals)
     return buffer;
 }
 
-float rowY(int string) { return kY + 50.0f + static_cast<float>(string) * 28.0f; }
+float rowY(int string) { return kY + 46.0f + static_cast<float>(string) * 30.0f; }
 
 // Forwards to the binding of the currently selected string. The target is latched at begin() so a
 // selection change mid-drag can never split one gesture across two parameters.
@@ -47,13 +36,14 @@ class SelectedString final : public Binding
 public:
     SelectedString(ShellRoot& root, std::string field, std::string label) : root_(root), field_(std::move(field)), label_(std::move(label)) {}
     float normalised() const override { auto* b = target(); return b ? b->normalised() : 0.0f; }
+    std::optional<float> zeroPosition() const override { const auto* b = target(); return b ? b->zeroPosition() : std::nullopt; }
     std::string label() const override { return label_; }
     std::string valueText() const override { auto* b = target(); return b ? b->valueText() : std::string(); }
     std::string secondaryText() const override
     {
         const int s = root_.info().selectedString;
         const int midi = midiForHz(root_.live().stringHz[static_cast<size_t>(s)]);
-        return field_ == "Freq" ? noteName(midi) : std::string();
+        return field_ == "Freq" ? midiNoteName(midi) : std::string();
     }
     std::string help() const override { auto* b = target(); return b ? b->help() : std::string(); }
     bool enabled() const override { auto* b = target(); return b && b->enabled(); }
@@ -105,27 +95,15 @@ public:
         const auto& t = p.theme();
         const auto& info = root_.info();
         const auto& live = root_.live();
-        const float w = rect_.w, h = rect_.h;
-        p.colour(t.screen);
-        p.rounded(0, 0, w, h, 5);
-        p.screenGrid(0, 0, w, h);
-        p.colour(0x59000000);
-        p.topRounded(1, 1, w - 2, 3, 2);
-        p.colour(t.line);
-        p.border(0, 0, w, h, 5, 1.0f);
-        p.text("STRINGS", 14, 20, 10.0f, t.screenText, Align::Left, true);
-        auto* mode = root_.binding("reso_scMode");
-        auto* scale = root_.binding("reso_scType");
-        std::string context = mode ? mode->valueText() : std::string();
-        if (scale && scale->choiceIndex() >= 0) context += "  /  " + scale->choices()[static_cast<size_t>(scale->choiceIndex())];
-        p.text(context, 78, 20, 9.5f, t.screenDim);
-        p.text("drag level   click LED on/off   drag pickup", w - 14, 20, 9.0f, t.screenDim, Align::Right);
+        const float w = rect_.w;
+        p.text("String field", 0, 14, 14, t.ink, Align::Left, true);
+        p.text("Peak envelope", w, 14, 10, t.ink2, Align::Right);
         // Pickup position line (handle frame sits on top).
         if (auto* pickup = root_.binding("reso_outputPosition"))
         {
             const float px = kWaveX0 - kX + (kWaveX1 - kWaveX0) * std::clamp(pickup->normalised(), 0.0f, 1.0f);
             p.colour(t.master);
-            for (float y = 34; y < 214; y += 7) p.segment(px, y, px, y + 3, 1.0f, false);
+            for (float y = 34; y < 210; y += 7) p.segment(px, y, px, y + 3, 1.0f, false);
         }
         // Two-octave keyboard (C4..B5): string notes filled, scale dots, root marker.
         const float kx = kWaveX0 - kX, kw = (kWaveX1 - kWaveX0) / 14.0f, ky = 222;
@@ -149,7 +127,7 @@ public:
                 p.rounded(x, ky, kw - 1.5f, 20, 2);
                 p.colour(t.screenLine);
                 p.border(x, ky, kw - 1.5f, 20, 2, 1.0f);
-                if (pc == info.rootPitchClass) { p.colour(t.master); p.circle(x + kw * 0.5f, ky + 15, 2.5f); }
+                if (info.showRoot && pc == info.rootPitchClass) { p.colour(t.master); p.circle(x + kw * 0.5f, ky + 15, 2.5f); }
                 else if (info.showScale && info.scaleMask[static_cast<size_t>(pc)] && !stringKey[static_cast<size_t>(semi)])
                 { p.colour(t.screenDim); p.circle(x + kw * 0.5f, ky + 15, 1.6f); }
             }
@@ -159,9 +137,9 @@ public:
             {
                 const int semi = o * 12 + pc;
                 const float x = kx + static_cast<float>(o * 7 + i + 1) * kw - kw * 0.3f;
-                p.colour(stringKey[static_cast<size_t>(semi)] ? t.reso : 0xff05070a);
+                p.colour(stringKey[static_cast<size_t>(semi)] ? t.reso : t.track);
                 p.rounded(x, ky, kw * 0.6f, 12, 1.5f);
-                if (pc == info.rootPitchClass) { p.colour(t.master); p.circle(x + kw * 0.3f, ky + 8, 2.0f); }
+                if (info.showRoot && pc == info.rootPitchClass) { p.colour(t.master); p.circle(x + kw * 0.3f, ky + 8, 2.0f); }
                 else if (info.showScale && info.scaleMask[static_cast<size_t>(pc)] && !stringKey[static_cast<size_t>(semi)])
                 { p.colour(t.screenDim); p.circle(x + kw * 0.3f, ky + 8, 1.4f); }
             }
@@ -175,7 +153,7 @@ class StringRow final : public KitFrame
 {
 public:
     StringRow(KitContext& ctx, ShellRoot& root, int string)
-        : KitFrame(ctx, { kX + 6, rowY(string) - 12, 818, 26 }), root_(root), string_(string) {}
+        : KitFrame(ctx, { kX, rowY(string) - 12, 712, 27 }), root_(root), string_(string) {}
     void draw(visage::Canvas& canvas) override
     {
         Painter p(canvas, ctx_);
@@ -184,17 +162,17 @@ public:
         const bool selected = root_.info().selectedString == string_;
         const bool on = live.stringOn[static_cast<size_t>(string_)];
         const float cy = 13;
-        if (selected) { p.colour(withAlpha(t.reso, 0.12f)); p.rounded(0, 0, rect_.w, rect_.h, 3); p.colour(t.reso); p.rounded(0, 0, 2.5f, rect_.h, 1); }
-        if (on) { p.colour(withAlpha(t.reso, 0.25f)); p.circle(14, cy + 1, 7); }
-        p.colour(on ? t.reso : t.screenLine);
-        p.circle(14, cy + 1, 4);
+        if (selected) { p.colour(withAlpha(t.reso, 0.12f)); p.fill(0, 0, rect_.w, rect_.h); p.colour(t.coral); p.fill(0, 0, 2, rect_.h); }
+        p.colour(on ? t.reso : t.ink2);
+        if (on) p.fill(4, cy - 4, 9, 9);
+        else p.border(4.5f, cy - 3.5f, 8, 8, 0, 1);
         const float hz = live.stringHz[static_cast<size_t>(string_)];
         p.text(std::to_string(string_ + 1), 26, cy + 5, 9.0f, t.screenDim, Align::Left, true);
-        p.text(noteName(midiForHz(hz)), 38, cy + 5, 12.0f, on ? t.screenText : t.screenDim, Align::Left, true);
-        p.text(fixed(hz, 1), 112, cy + 5, 9.0f, t.screenDim, Align::Right);
+        p.text(midiNoteName(midiForHz(hz)), 38, cy + 5, 12.0f, on ? t.screenText : t.screenDim, Align::Left, true);
+        p.text(hz > 0 ? fixed(hz, 1) : "—", 128, cy + 5, 9.0f, t.screenDim, Align::Right);
         // Energy wave: amplitude from the measured loop peak, half-wave count from the pitch.
         const float x0 = kWaveX0 - rect_.x, x1 = kWaveX1 - rect_.x;
-        const float amp = on ? 1.5f + 9.0f * root_.stringEnergy(string_) : 0.0f;
+        const float amp = on ? 12.0f * root_.stringEnergy(string_) : 0.0f;
         const int halfWaves = std::clamp(static_cast<int>(std::lround(std::log2(std::max(hz, 20.0f) / 110.0f) * 2.0f)), 1, 12);
         std::vector<float> pts;
         for (int s = 0; s <= 120; ++s)
@@ -206,17 +184,22 @@ public:
         p.colour(t.screenDim);
         p.circle(x0, cy + 1, 2);
         p.circle(x1, cy + 1, 2);
-        p.polyline(pts, 1.5f, on ? t.reso : t.screenLine, on);
+        p.polyline(pts, 1.5f, on ? t.reso : t.screenLine);
+        if (auto* pickup = root_.binding("reso_outputPosition"))
+        {
+            p.colour(on ? t.coral : t.track);
+            p.ring(x0 + (x1 - x0) * pickup->normalised(), cy + 1, 2.5f, 1);
+        }
         if (auto* det = root_.binding(detuneId(string_))) p.text(det->valueText(), x1 + 12, cy + 5, 8.5f, t.screenDim);
         if (auto* level = root_.binding(stringId(string_, "Lv")))
         {
             const float bx = kLevelX - rect_.x, v = std::clamp(level->normalised(), 0.0f, 1.0f);
             p.colour(t.screenLine);
-            p.rounded(bx, cy - 3, kLevelW, 8, 2);
+            p.fill(bx, cy, kLevelW, 3);
             p.colour(on ? t.reso : withAlpha(t.screenDim, 0.5f));
-            p.rounded(bx, cy - 3, kLevelW * v, 8, 2);
+            p.fill(bx, cy, kLevelW * v, 3);
             p.colour(t.screenText);
-            p.rounded(bx + kLevelW * v - 1.5f, cy - 6, 3, 14, 1);
+            p.fill(bx + kLevelW * v - 0.75f, cy - 3, 1.5f, 9);
             p.text(level->valueText(), rect_.w - 4, cy + 5, 9.0f, t.screenDim, Align::Right);
         }
     }
@@ -241,7 +224,9 @@ public:
             if (e.repeatClickCount() >= 2) { level->reset(); return; }
             dragging_ = level;
             level->begin();
-            level->set(std::clamp((x - kLevelX) / kLevelW, 0.0f, 1.0f));
+            dragStartX_ = x;
+            dragStartValue_ = level->normalised();
+            if (!e.isShiftDown()) level->set(std::clamp((x - kLevelX) / kLevelW, 0.0f, 1.0f));
             redraw();
             return;
         }
@@ -250,10 +235,13 @@ public:
     void mouseDrag(const visage::MouseEvent& e) override
     {
         if (!dragging_) return;
-        dragging_->set(std::clamp((designX(e) + rect_.x - kLevelX) / kLevelW, 0.0f, 1.0f));
+        const float x = designX(e) + rect_.x;
+        const float v = e.isShiftDown() ? dragStartValue_ + (x - dragStartX_) / (10 * kLevelW) : (x - kLevelX) / kLevelW;
+        dragging_->set(std::clamp(v, 0.0f, 1.0f));
         redraw();
     }
-    void mouseUp(const visage::MouseEvent&) override
+    void mouseUp(const visage::MouseEvent&) override { cancelInteraction(); }
+    void cancelInteraction() override
     {
         if (dragging_) dragging_->end();
         dragging_ = nullptr;
@@ -266,6 +254,7 @@ public:
 private:
     ShellRoot& root_;
     int string_;
+    float dragStartX_ = 0, dragStartValue_ = 0;
     Binding* dragging_ = nullptr;
 };
 
@@ -273,15 +262,16 @@ private:
 class PickupHandle final : public KitFrame
 {
 public:
-    PickupHandle(KitContext& ctx, ShellRoot& root) : KitFrame(ctx, { kWaveX0 - 8, kY + 24, kWaveX1 - kWaveX0 + 16, 16 }), root_(root) {}
+    PickupHandle(KitContext& ctx, ShellRoot& root) : KitFrame(ctx, { kWaveX0 - 8, kY + 15, kWaveX1 - kWaveX0 + 16, 24 }), root_(root) {}
     void draw(visage::Canvas& canvas) override
     {
         auto* b = root_.binding("reso_outputPosition");
         if (!b) return;
         Painter p(canvas, ctx_);
         const float x = 8 + (rect_.w - 16) * std::clamp(b->normalised(), 0.0f, 1.0f);
-        p.colour(p.theme().master);
-        p.canvas().triangleDown((x - 6) * p.k(), 3.0f * p.k(), 12.0f * p.k());
+        p.colour(p.theme().coral);
+        const float k = p.k();
+        p.canvas().triangle((x - 5) * k, 3 * k, (x + 5) * k, 3 * k, x * k, 11 * k);
         p.text("pickup " + b->valueText(), x + 10, 12, 8.5f, p.theme().master);
     }
     void mouseDown(const visage::MouseEvent& e) override
@@ -290,11 +280,20 @@ public:
         if (!b || !b->enabled() || !e.isLeftButton()) return;
         if (e.repeatClickCount() >= 2) { b->reset(); return; }
         dragging_ = b;
+        startX_ = designX(e);
+        startValue_ = b->normalised();
         b->begin();
-        b->set(valueAt(e));
+        if (!e.isShiftDown()) b->set(valueAt(e));
     }
-    void mouseDrag(const visage::MouseEvent& e) override { if (dragging_) { dragging_->set(valueAt(e)); redraw(); } }
-    void mouseUp(const visage::MouseEvent&) override { if (dragging_) dragging_->end(); dragging_ = nullptr; }
+    void mouseDrag(const visage::MouseEvent& e) override
+    {
+        if (!dragging_) return;
+        const float v = e.isShiftDown() ? startValue_ + (designX(e) - startX_) / (10 * (rect_.w - 16)) : valueAt(e);
+        dragging_->set(std::clamp(v, 0.0f, 1.0f));
+        redraw();
+    }
+    void mouseUp(const visage::MouseEvent&) override { cancelInteraction(); }
+    void cancelInteraction() override { if (dragging_) dragging_->end(); dragging_ = nullptr; }
     void mouseEnter(const visage::MouseEvent&) override
     {
         if (auto* b = root_.binding("reso_outputPosition")) ctx_.hover("PICKUP", b->help());
@@ -302,79 +301,136 @@ public:
 private:
     float valueAt(const visage::MouseEvent& e) const { return std::clamp((designX(e) - 8) / (rect_.w - 16), 0.0f, 1.0f); }
     ShellRoot& root_;
+    float startX_ = 0, startValue_ = 0;
     Binding* dragging_ = nullptr;
 };
 
 // ---- helpers for the lower modules ------------------------------------------------------------
 float value(ShellRoot& root, const char* id) { auto* b = root.binding(id); return b ? b->normalised() : 0.0f; }
 
-void addKnob(ShellRoot& root, const char* id, float cx, float cy, float d, Token dot, bool bipolar = false, bool big = false,
-             float frameWidth = 0.0f, bool showValue = true)
-{
-    if (auto* b = root.binding(id))
-    {
-        KnobSpec spec;
-        spec.diameter = d;
-        spec.accent = &Theme::reso;
-        spec.dot = dot;
-        spec.bipolar = bipolar;
-        spec.bigLabel = big;
-        spec.frameWidth = frameWidth;
-        spec.showValue = showValue;
-        root.add<Knob>(Page::Resochord, cx, cy, spec, *b);
-    }
+Screen& addScreen(ShellRoot& root, DesignRect r) { return root.add<Screen>(Page::Resochord, r); }
 }
 
-Screen& addScreen(ShellRoot& root, DesignRect r) { return root.add<Screen>(Page::Resochord, r); }
+void drawFifths(Painter& p, const ShellRoot& root, float x, float y, float r, bool indicateSelection)
+{
+    const auto& t = p.theme();
+    const auto& info = root.info();
+    const auto& live = root.live();
+    constexpr const char* names[] { "C", "G", "D", "A", "E", "B", "F♯", "D♭", "A♭", "E♭", "B♭", "F" };
+    std::array<bool, 12> active {}, muted {};
+    int selected = -1;
+    for (size_t i = 0; i < live.stringHz.size(); ++i)
+    {
+        const int midi = midiForHz(live.stringHz[i]);
+        if (midi < 0 || midi > 127) continue;
+        const int fifth = (7 * midi) % 12;
+        (live.stringOn[i] ? active : muted)[static_cast<size_t>(fifth)] = true;
+        if (indicateSelection && static_cast<int>(i) == info.selectedString) selected = fifth;
+    }
+    p.colour(t.track); p.ring(x, y, r, 1);
+    p.colour(t.line); p.ring(x, y, r * 0.65f, 1); p.ring(x, y, r * 0.32f, 1);
+    p.segment(x - 4, y, x + 4, y, 1, false); p.segment(x, y - 4, x, y + 4, 1, false);
+    const auto point = [=](int fifth, float radius)
+    {
+        const float a = static_cast<float>(fifth) * kPi / 6;
+        return std::pair { x + radius * std::sin(a), y - radius * std::cos(a) };
+    };
+    std::vector<float> points;
+    for (int k = 0; k < 12; ++k)
+        if (active[static_cast<size_t>(k)])
+        {
+            const auto [px, py] = point(k, r);
+            points.push_back(px); points.push_back(py);
+        }
+    if (points.size() >= 6)
+    {
+        const float firstX = points[0], firstY = points[1];
+        points.push_back(firstX); points.push_back(firstY);
+    }
+    if (points.size() >= 4) p.polyline(points, 1.6f, t.coral);
+    for (int k = 0; k < 12; ++k)
+    {
+        const auto [px, py] = point(k, r);
+        const auto [lx, ly] = point(k, r + 20);
+        const bool tonic = info.showRoot && k == (7 * info.rootPitchClass) % 12;
+        const bool on = active[static_cast<size_t>(k)];
+        const bool off = muted[static_cast<size_t>(k)];
+        const bool inScale = info.showScale && info.scaleMask[static_cast<size_t>((7 * k) % 12)];
+        p.colour(tonic ? t.coral : on ? t.reso : t.ink2);
+        if (tonic || on) p.circle(px, py, tonic ? 5 : 3.4f);
+        else if (off) p.border(px - 2.8f, py - 2.8f, 5.6f, 5.6f, 0, 1);
+        else p.ring(px, py, inScale ? 3.2f : 2.0f, 1);
+        if (off && on) p.border(px + 4, py + 4, 3, 3, 0, 1);
+        if (k == selected) { p.colour(t.coral); p.ring(px, py, 7, 1.5f); }
+        p.text(names[k], lx, ly + 4, 11, tonic || on ? t.ink : t.ink2, Align::Centre, tonic || on);
+    }
 }
 
 void addResochordPage(ShellRoot& root)
 {
     const auto R = Page::Resochord;
-    // Strings screen and its on-screen controls.
-    root.add<StringsScreen>(R, DesignRect { kX, kY, 830, 250 }, root);
+    const auto accent = &Theme::reso;
+    const auto dial = [&root, R, accent](const char* id, float x, float y, float w, ControlFace face = ControlFace::Arc, int stations = 0)
+    {
+        root.addBound<Knob>(R, id, { x, y, w, 42 }, accent, face, stations);
+    };
+    root.add<StringsScreen>(R, DesignRect { kX, kY, 712, 248 }, root);
     for (int s = 0; s < 6; ++s) root.add<StringRow>(R, root, s);
     root.add<PickupHandle>(R, root);
-
-    // PITCH (row A, left).
-    const float ay = kY + 262;
-    root.add<Module>(R, DesignRect { kX, ay, 400, 120 }, "PITCH", "1", &Theme::reso, Glyph::Key);
-    if (auto* b = root.binding("reso_scMode")) root.add<Segmented>(R, DesignRect { kX + 14, ay + 32, 372, 24 }, *b, &Theme::reso);
-    if (auto* b = root.binding("reso_scRoot")) root.add<Dropdown>(R, DesignRect { kX + 14, ay + 78, 62, 28 }, *b, &Theme::reso);
-    if (auto* b = root.binding("reso_scType")) root.add<Dropdown>(R, DesignRect { kX + 84, ay + 78, 166, 28 }, *b, &Theme::reso);
-    addKnob(root, "reso_detuneSens", kX + 278, ay + 86, 28, &Theme::yellow, false, false, 0.0f, false);
-    if (auto* b = root.binding("reso_combLink")) root.add<Toggle>(R, DesignRect { kX + 312, ay + 70, 76, 20 }, *b, &Theme::reso);
-    if (auto* b = root.binding("reso_stringLoop")) root.add<Toggle>(R, DesignRect { kX + 312, ay + 94, 76, 20 }, *b, &Theme::reso);
-
-    // STRING n inspector (row A, right) — bindings follow the selected string.
-    auto& inspector = root.add<Module>(R, DesignRect { kX + 408, ay, 422, 120 }, "STRING", "2", &Theme::reso, Glyph::Wave);
-    inspector.titleProvider = [&root]
+    addScreen(root, { 750, 64, 310, 255 }).content = [&root](Painter& p, float w, float)
     {
-        const int s = root.info().selectedString;
-        return "STRING " + std::to_string(s + 1) + "  " + noteName(midiForHz(root.live().stringHz[static_cast<size_t>(s)]));
+        const auto& t = p.theme();
+        p.colour(t.line); p.fill(0, 5, 1, 237);
+        p.text("Harmony / Fifths", 16, 14, 14, t.ink, Align::Left, true);
+        drawFifths(p, root, w * 0.5f + 4, 120, 74, true);
+        const auto* scale = root.binding("reso_scType");
+        const auto* mode = root.binding("reso_scMode");
+        const auto label = [](const Binding* b)
+        {
+            if (b == nullptr) return std::string();
+            const auto items = b->choices();
+            const auto index = b->choiceIndex();
+            return index >= 0 && static_cast<size_t>(index) < items.size() ? items[static_cast<size_t>(index)] : b->valueText();
+        };
+        const std::string context = label(root.info().showRoot ? scale : mode);
+        p.text(context, w * 0.5f + 4, 231, 12, t.ink, Align::Centre);
+        p.text("Nearest semitone from string tuning", w * 0.5f + 4, 248, 10, t.ink2, Align::Centre);
     };
-    inspector.rightProvider = [&root] { return root.info().linked && root.info().selectedString > 0 ? std::string("linked to string 1") : std::string(); };
-    auto make = [&root](std::unique_ptr<Binding> binding) -> Binding& { return root.own(std::move(binding)); };
-    auto& selector = make(std::make_unique<StringSelection>(root));
-    root.add<Segmented>(R, DesignRect { kX + 600, ay + 3, 140, 16 }, selector, &Theme::reso);
-    auto& freq = make(std::make_unique<SelectedString>(root, "Freq", "FREQUENCY"));
-    root.add<Readout>(R, DesignRect { kX + 422, ay + 32, 170, 40 }, freq, &Theme::reso);
-    root.add<FineSlider>(R, DesignRect { kX + 416, ay + 80, 182, 20 }, freq, &Theme::reso);
-    KnobSpec spec; spec.diameter = 40; spec.accent = &Theme::reso; spec.dot = &Theme::reso;
-    root.add<Knob>(R, kX + 636, ay + 68, spec, make(std::make_unique<SelectedString>(root, "Fb", "FEEDBACK")));
-    root.add<Knob>(R, kX + 710, ay + 68, spec, make(std::make_unique<SelectedString>(root, "Damp", "DAMPING")));
-    KnobSpec det = spec; det.bipolar = true; det.dot = &Theme::yellow;
-    root.add<Knob>(R, kX + 784, ay + 68, det, make(std::make_unique<SelectedString>(root, "det", "DETUNE")));
 
-    // Row B: MODEL / EXCITE / TONE / SPACE, each with a mini screen.
-    const float by = kY + 394;
-    root.add<Module>(R, DesignRect { kX, by, 200, 238 }, "MODEL", "3", &Theme::reso, Glyph::Morph);
-    root.add<Module>(R, DesignRect { kX + 208, by, 220, 238 }, "EXCITE", "4", &Theme::reso, Glyph::Spark);
-    root.add<Module>(R, DesignRect { kX + 436, by, 220, 238 }, "TONE", "5", &Theme::reso, Glyph::Bars);
-    root.add<Module>(R, DesignRect { kX + 664, by, 166, 238 }, "SPACE", "6", &Theme::reso, Glyph::Field);
+    root.add<Module>(R, DesignRect { 20, 326, 489, 129 }, "Pitch", accent, Glyph::Key);
+    root.addBound<Segmented>(R, "reso_scMode", { 20, 358, 389, 25 }, accent);
+    root.addBound<Dropdown>(R, "reso_scRoot", { 20, 412, 68, 25 }, accent);
+    root.addBound<Dropdown>(R, "reso_scType", { 103, 412, 166, 25 }, accent);
+    dial("reso_detuneSens", 286, 395, 102);
+    root.addBound<Toggle>(R, "reso_combLink", { 416, 391, 70, 25 }, accent);
+    root.addBound<Toggle>(R, "reso_stringLoop", { 416, 418, 70, 25 }, accent);
 
-    addKnob(root, "reso_combMode", kX + 100, by + 78, 70, &Theme::reso, false, true, 186.0f);
-    addScreen(root, { kX + 12, by + 150, 176, 76 }).content = [&root](Painter& p, float, float h)
+    auto& inspector = root.add<Module>(R, DesignRect { 552, 326, 508, 129 }, "String", accent, Glyph::Wave);
+    inspector.titleProvider = [&root] { return "String " + std::to_string(root.info().selectedString + 1); };
+    inspector.rightProvider = [&root] { return root.info().linked && root.info().selectedString > 0 ? std::string("Linked to string 1") : std::string(); };
+    auto& selector = root.own(std::make_unique<StringSelection>(root));
+    root.add<Segmented>(R, DesignRect { 654, 326, 180, 24 }, selector, accent);
+    auto& freq = root.own(std::make_unique<SelectedString>(root, "Freq", "Frequency"));
+    root.add<Readout>(R, DesignRect { 552, 357, 140, 35 }, freq, accent, 28.0f);
+    root.add<FineSlider>(R, DesignRect { 546, 413, 144, 24 }, freq, accent);
+    addScreen(root, { 552, 398, 60, 15 }).content = [](Painter& p, float, float) { p.text("Fine", 0, 11, 10, p.theme().ink2); };
+    root.add<Knob>(R, DesignRect { 712, 379, 108, 44 }, root.own(std::make_unique<SelectedString>(root, "Fb", "Feedback")), accent);
+    root.add<Knob>(R, DesignRect { 827, 379, 106, 44 }, root.own(std::make_unique<SelectedString>(root, "Damp", "Damping")), accent);
+    root.add<Knob>(R, DesignRect { 942, 379, 115, 44 }, root.own(std::make_unique<SelectedString>(root, "det", "Detune")), accent);
+
+    addScreen(root, { 20, 326, 1040, 338 }).content = [](Painter& p, float w, float h)
+    {
+        p.colour(p.theme().line);
+        p.fill(516, 4, 1, 123); p.fill(0, 134, w, 1);
+        for (float x : { 255.0f, 521.0f, 787.0f }) p.fill(x, 146, 1, h - 149);
+    };
+    root.add<Module>(R, DesignRect { 20, 470, 240, 192 }, "Model", accent, Glyph::Morph);
+    root.add<Module>(R, DesignRect { 287, 470, 241, 192 }, "Excite", accent, Glyph::Spark);
+    root.add<Module>(R, DesignRect { 552, 470, 245, 192 }, "Tone", accent, Glyph::Bars);
+    root.add<Module>(R, DesignRect { 818, 470, 242, 192 }, "Space", accent, Glyph::Field);
+
+    dial("reso_combMode", 20, 591, 237, ControlFace::Morph, 3);
+    addScreen(root, { 20, 503, 239, 75 }).content = [&root](Painter& p, float, float h)
     {
         const auto& t = p.theme();
         const float position = value(root, "reso_combMode");   // 0..1 over Harmonic .. Negative .. Dispersion
@@ -383,7 +439,7 @@ void addResochordPage(ShellRoot& root)
         for (int i = 0; i < 3; ++i)
         {
             const float weight = std::clamp(1.0f - std::abs(position * 2.0f - static_cast<float>(i)), 0.0f, 1.0f);
-            const float bx = 6.0f + static_cast<float>(i) * 58.0f;
+            const float bx = 6.0f + static_cast<float>(i) * 78.0f;
             p.colour(withAlpha(t.reso, 0.35f + 0.65f * weight));
             for (float r : previews[static_cast<size_t>(i)])
             {
@@ -393,14 +449,14 @@ void addResochordPage(ShellRoot& root)
             p.text(names[i], bx + 26, h - 3, 8.0f, weight > 0.5f ? t.screenText : t.screenDim, Align::Centre);
         }
         p.colour(t.master);
-        p.fill(6 + position * 164.0f, 6, 2, 48);
+        p.fill(6 + position * 224.0f, 7, 1, 45);
     };
 
-    addKnob(root, "reso_strike", kX + 236, by + 66, 40, &Theme::coral);
-    addKnob(root, "reso_exciteAir", kX + 291, by + 66, 40, &Theme::coral);
-    addKnob(root, "reso_bow", kX + 346, by + 66, 40, &Theme::yellow);
-    addKnob(root, "reso_bowPressure", kX + 401, by + 66, 40, &Theme::yellow);
-    addScreen(root, { kX + 220, by + 150, 196, 76 }).content = [&root](Painter& p, float w, float h)
+    dial("reso_strike", 287, 570, 112);
+    dial("reso_exciteAir", 413, 570, 112);
+    dial("reso_bow", 287, 617, 112);
+    dial("reso_bowPressure", 413, 617, 112);
+    addScreen(root, { 287, 494, 241, 65 }).content = [&root](Painter& p, float w, float h)
     {
         const auto& t = p.theme();
         // Strike: ~8 ms burst scaled by Strike; Bow: sustained level following input, scaled by Bow x Pressure.
@@ -413,16 +469,16 @@ void addResochordPage(ShellRoot& root)
             s.push_back(6 + u * (w - 12)); s.push_back(h - 12 - burst * 52.0f * strike);
             b.push_back(6 + u * (w - 12)); b.push_back(h - 12 - 40.0f * bow * (0.4f + 0.6f * pressure) * (1.0f - std::exp(-u * 4.0f)));
         }
-        p.polyline(s, 1.5f, t.coral, true);
-        p.polyline(b, 1.2f, t.yellow);
-        p.text("strike burst / bow sustain", 6, 12, 8.0f, t.screenDim);
+        p.polyline(s, 1.5f, t.coral);
+        p.polyline(b, 1.2f, t.modal);
+        p.text("Strike / Bow schematic", 6, 12, 9, t.ink2);
     };
 
-    addKnob(root, "reso_softness", kX + 464, by + 66, 40, &Theme::reso);
-    addKnob(root, "reso_buzz", kX + 519, by + 66, 40, &Theme::coral);
-    addKnob(root, "reso_evenLevel", kX + 574, by + 66, 40, &Theme::reso);
-    addKnob(root, "reso_shimmer", kX + 629, by + 66, 40, &Theme::yellow);
-    addScreen(root, { kX + 448, by + 150, 196, 76 }).content = [&root](Painter& p, float w, float h)
+    dial("reso_softness", 552, 570, 114);
+    dial("reso_buzz", 679, 570, 111);
+    dial("reso_evenLevel", 552, 617, 114);
+    dial("reso_shimmer", 679, 617, 111);
+    addScreen(root, { 552, 496, 244, 63 }).content = [&root](Painter& p, float w, float h)
     {
         const auto& t = p.theme();
         // Indicative response: Tilt (+-6 dB shelves at 500 Hz / 2 kHz), Shimmer sparkle at 6.8 kHz,
@@ -443,16 +499,17 @@ void addResochordPage(ShellRoot& root)
         }
         p.colour(t.screenLine);
         p.fill(6, mid, w - 12, 1);
-        p.polyline(pts, 1.5f, t.reso, true);
+        p.polyline(pts, 1.5f, t.reso);
+        p.text("Tone schematic", 6, 11, 9, t.ink2);
         const char* labels[] { "100", "1k", "10k" };
         const float freqs[] { 100, 1000, 10000 };
         for (int i = 0; i < 3; ++i) p.text(labels[i], 6 + std::log(freqs[i] / 50.0f) / std::log(320.0f) * (w - 12), h - 4, 7.5f, t.screenDim, Align::Centre);
     };
 
-    addKnob(root, "reso_outputPosition", kX + 692, by + 66, 38, &Theme::master);
-    addKnob(root, "reso_tilt", kX + 745, by + 66, 38, &Theme::master, true);
-    addKnob(root, "reso_combSpread", kX + 798, by + 66, 38, &Theme::master);
-    addScreen(root, { kX + 676, by + 150, 142, 76 }).content = [&root](Painter& p, float w, float h)
+    dial("reso_outputPosition", 818, 570, 113, ControlFace::Position);
+    dial("reso_tilt", 945, 570, 113);
+    dial("reso_combSpread", 818, 617, 113);
+    addScreen(root, { 818, 494, 242, 68 }).content = [&root](Painter& p, float w, float h)
     {
         const auto& t = p.theme();
         const float spread = value(root, "reso_combSpread");

@@ -2,6 +2,7 @@
 // Framework boundary for the Visage renderer (P3: v3 shell). Includes neither JUCE nor Visage:
 // the editor hands in kit::Binding objects (ControlModelBinding over the EditorModel) plus two
 // plain snapshots per tick — ShellInfo (what changed rarely) and ShellLive (telemetry).
+#include "../EditorPage.h"
 #include "kit/Binding.h"
 #include "kit/Fonts.h"
 
@@ -18,7 +19,7 @@ namespace ms::ui
 inline constexpr int kDesignWidth = 1080;
 inline constexpr int kDesignHeight = 720;
 
-enum class Command : int { Load, Save, Clear, Settings, ShowResochord, ShowModal, PresetPrevious, PresetNext };
+enum class Command : int { Load, Save, Clear, Settings, ShowMaster, ShowResochord, ShowModal, PresetPrevious, PresetNext };
 
 struct PresetItem
 {
@@ -29,8 +30,9 @@ struct PresetItem
 
 struct ShellInfo
 {
-    int skin = 0;                      // 0 graphite, 1 porcelain
-    bool modalPage = false;
+    int skin = 0;                      // 0 Carbon, 1 Limestone
+    Page page = Page::Resochord;
+    int modalModel = 0;                 // 0 Modal, 1 legacy Strings, 2 legacy Grid
     std::string version;
     std::vector<PresetItem> presets;
     int presetIndex = -1;              // -1 = current sound is not a library preset
@@ -42,6 +44,7 @@ struct ShellInfo
     int rootPitchClass = 0;                // 0 = C
     std::array<bool, 12> scaleMask {};     // pitch classes of the active scale (Scale mode only)
     bool showScale = false;
+    bool showRoot = false;
     bool linked = false;                   // Comb Link: strings 2-6 follow string 1 feedback/damping
     bool operator==(const ShellInfo&) const = default;
 };
@@ -50,6 +53,7 @@ struct ShellLive
 {
     std::array<float, 2> peak {};      // linear, since the previous tick
     float gainReductionDb = 0;
+    float sampleRate = 48000.0f;
     bool resochordAwake = true, modalAwake = true, bypassed = false;
     int lastNote = -1, lastVelocity = 0;
     float load = 0;                    // 0..1

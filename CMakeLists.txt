@@ -1,8 +1,6 @@
 cmake_minimum_required(VERSION 3.22)
 project(MiawyResonator VERSION 0.6.24 LANGUAGES C CXX)
-# P0 Visage spike (docs/ui-redesign/visage-migration-plan.md). Off by default: the JUCE
-# editor, tests and C++17 build stay exactly as before unless this is switched on.
-option(MS_ENABLE_VISAGE "Build the opt-in Visage renderer for the editor (P0 spike)" OFF)
+option(MS_ENABLE_VISAGE "Build the Visage editor with JUCE fallback" ${WIN32})
 set(MS_VISAGE_SOURCE_DIR "" CACHE PATH "Local Visage checkout; empty fetches the pinned tag")
 set(MS_VISAGE_GIT_TAG "f5b629238771bdb3e0d7d0a5b9485431b71e5472" CACHE STRING
     "Visage commit to fetch (the one P0-P4 were built and tested against; v1.0.0 = 5754ff8 is untested)")
@@ -85,7 +83,10 @@ target_sources(MiawyResonator PRIVATE
     plugins/DualResonator/ModalParameters.cpp
     src/dsp/Resochord.cpp src/dsp/ModalSynth.cpp
     src/dsp/StringResonator.cpp src/dsp/GridMembrane.cpp
-    src/dsp/EffectProcessor.cpp src/dsp/ScaleQuantizer.cpp)
+    src/dsp/EffectProcessor.cpp)
+if(NOT MS_ENABLE_VISAGE)
+    target_sources(MiawyResonator PRIVATE src/dsp/ScaleQuantizer.cpp)
+endif()
 target_include_directories(MiawyResonator PUBLIC
     "${CMAKE_CURRENT_SOURCE_DIR}/src" "${CMAKE_CURRENT_SOURCE_DIR}/plugins/DualResonator")
 target_compile_definitions(MiawyResonator PUBLIC
@@ -96,7 +97,7 @@ target_link_libraries(MiawyResonator PRIVATE MiawyResonatorAssets juce::juce_aud
     juce::juce_recommended_config_flags juce::juce_recommended_warning_flags)
 if(MS_ENABLE_VISAGE)
     if(NOT WIN32)
-        message(FATAL_ERROR "MS_ENABLE_VISAGE is only wired for Windows in P0")
+        message(FATAL_ERROR "MS_ENABLE_VISAGE is only available on Windows")
     endif()
     include(FetchContent)
     if(MS_VISAGE_SOURCE_DIR STREQUAL "")
@@ -111,10 +112,14 @@ if(MS_ENABLE_VISAGE)
         plugins/DualResonator/ui/visage_shell/VisageView.cpp
         plugins/DualResonator/ui/visage_shell/Shell.cpp
         plugins/DualResonator/ui/visage_shell/ResochordPage.cpp
+        plugins/DualResonator/ui/visage_shell/ModalPage.cpp
+        plugins/DualResonator/ui/visage_shell/MasterPage.cpp
+        src/dsp/ScaleQuantizer.cpp
         plugins/DualResonator/ui/visage_shell/kit/Painter.cpp
         plugins/DualResonator/ui/visage_shell/kit/Widgets.cpp
         plugins/DualResonator/ui/visage_shell/kit/KitBoard.cpp)
-    target_include_directories(MasterSparkVisageUi PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/plugins/DualResonator/ui")
+    target_include_directories(MasterSparkVisageUi PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/plugins/DualResonator/ui"
+        PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src")
     target_compile_definitions(MasterSparkVisageUi PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN)
     target_link_libraries(MasterSparkVisageUi PRIVATE visage)
     target_compile_features(MasterSparkVisageUi PUBLIC cxx_std_20)
@@ -131,7 +136,7 @@ if(MS_ENABLE_VISAGE)
     if(BUILD_TESTING)
         add_test(NAME visage_shell_snapshots COMMAND MasterSparkVisageSnapshot
             "${CMAKE_BINARY_DIR}/Testing/visage-shell")
-        # Headless gesture contract of the v3 kit widgets (no window, no GPU).
+        # Headless gesture contract of the Visage kit widgets (no window, no GPU).
         add_executable(MasterSparkVisageKitTest tools/visage_kit_test/main.cpp)
         target_link_libraries(MasterSparkVisageKitTest PRIVATE MasterSparkVisageUi visage)
         add_test(NAME visage_kit_interaction COMMAND MasterSparkVisageKitTest)
@@ -174,7 +179,7 @@ if(BUILD_TESTING)
     target_link_libraries(ResonatorUiContractTest PRIVATE MiawyResonator MiawyResonatorAssets)
     add_test(NAME resonator_ui_contract COMMAND ResonatorUiContractTest
         "${CMAKE_BINARY_DIR}/Testing/resonator-ui")
-    set_tests_properties(resonator_ui_contract PROPERTIES TIMEOUT 180)
+    set_tests_properties(resonator_ui_contract PROPERTIES TIMEOUT 180 ENVIRONMENT "MASTER_SPARK_RENDERER=juce")
     add_executable(DualResonatorContractTest tests/dual_resonator_contract.cpp)
     target_include_directories(DualResonatorContractTest PRIVATE
         $<TARGET_PROPERTY:MiawyResonator,INCLUDE_DIRECTORIES>)

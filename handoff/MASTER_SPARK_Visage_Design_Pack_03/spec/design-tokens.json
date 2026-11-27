@@ -1,0 +1,100 @@
+{
+  "version": "3.0",
+  "defaultTheme": "carbon",
+  "logicalCanvas": {
+    "width": 1080,
+    "height": 720
+  },
+  "themes": {
+    "carbon": {
+      "background": "#232321",
+      "surface": "#292926",
+      "field": "#272724",
+      "rule": "#41413D",
+      "track": "#62625B",
+      "ink": "#E8E5DD",
+      "secondary": "#B8B5AC",
+      "quiet": "#96938A",
+      "reso": "#78B9A4",
+      "modal": "#9BACE9",
+      "signal": "#F16B43",
+      "master": "#D3B676",
+      "warning": "#FF746A"
+    },
+    "limestone": {
+      "background": "#E9E6DD",
+      "surface": "#E3E0D7",
+      "field": "#E5E2D9",
+      "rule": "#C5C5BA",
+      "track": "#96968C",
+      "ink": "#252622",
+      "secondary": "#5C5E55",
+      "quiet": "#696A62",
+      "reso": "#267C6A",
+      "modal": "#455BB0",
+      "signal": "#D84B25",
+      "master": "#91671A",
+      "warning": "#B83329"
+    }
+  },
+  "typography": {
+    "family": "Inter",
+    "fallback": "sans-serif",
+    "tracking": 0,
+    "weights": {
+      "regular": 400,
+      "medium": 500,
+      "semibold": 600
+    },
+    "sizes": {
+      "brand": 18,
+      "page": 13,
+      "section": 12,
+      "label": 10,
+      "value": 18,
+      "hero": 32,
+      "annotation": 9,
+      "status": 10
+    }
+  },
+  "geometry": {
+    "baseGrid": 4,
+    "outerMargin": 20,
+    "gap": 16,
+    "sectionGap": 24,
+    "rule": 1,
+    "glyphStroke": 1.25,
+    "dataStroke": 1.5,
+    "focusStroke": 2,
+    "iconBox": 24,
+    "minimumTarget": 24,
+    "preferredTarget": 32,
+    "radius": 0,
+    "scalarArcDegrees": 270,
+    "scalarArcStroke": 2.5,
+    "scalarArcTrackStroke": 1.1,
+    "compactArcRadius": 12,
+    "primaryArcRadius": 20,
+    "masterBayWidth": 360,
+    "masterBayInset": 20,
+    "masterHeroBottom": 399,
+    "masterFooterTop": 676
+  },
+  "motion": {
+    "uiUpdateHzTarget": 30,
+    "uiUpdateHzMax": 60,
+    "focusTransitionMs": 100,
+    "reduceMotion": true
+  },
+  "controls": {
+    "scalar": "openArc",
+    "bipolar": "openArcFromActualZero",
+    "morph": "continuousStationTrack",
+    "position": "directPositionWithNumericFallback",
+    "integer": "numericStepWithTicks",
+    "blendMaster": "twoColorRatioRing",
+    "blendEngineFooter": "compactRatioTrack",
+    "minimumTargetPx": 24,
+    "preferredTargetPx": 32
+  }
+}

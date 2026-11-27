@@ -8,6 +8,7 @@
 #define NOMINMAX
 #endif
 #include <windows.h>
+#include <juce_gui_basics/native/juce_ScopedThreadDPIAwarenessSetter_windows.h>
 #endif
 
 namespace
@@ -58,27 +59,31 @@ VisageHostComponent::VisageHostComponent(DualResonatorProcessor& processor, ms::
     setComponentID("visageHost");
     setInterceptsMouseClicks(false, true);
     const auto onText = [this](ms::model::ControlModel& control, ms::ui::kit::DesignRect rect) { beginTextEdit(control, rect); };
-    // v3 short labels where the panel has less room than the JUCE editor; others use the model title.
     static const std::map<juce::String, std::string> shortLabels {
-        { "mix", "DRY / WET" }, { "reso_detuneSens", "DETUNE" }, { "reso_combMode", "STRING MODEL" }, { "reso_exciteAir", "AIR" },
-        { "reso_bowPressure", "PRESSURE" }, { "reso_evenLevel", "EVEN" }, { "reso_outputPosition", "PICKUP" },
-        { "reso_combSpread", "SPREAD" }, { "reso_combLink", "LINK" }, { "reso_stringLoop", "LOOP" }, { "reso_scRoot", "ROOT" },
-        { "reso_scMode", "PITCH MODE" } };
+        { "reso_detuneSens", "Detune Sens." }, { "reso_exciteAir", "Air" }, { "reso_bowPressure", "Pressure" },
+        { "reso_evenLevel", "Even" }, { "reso_outputPosition", "Pickup" }, { "reso_combSpread", "Spread" },
+        { "reso_combLink", "Link" }, { "reso_stringLoop", "Loop" }, { "modal_bright", "Bright" },
+        { "modal_stretch", "Struct" }, { "modal_inharm", "Inharm" }, { "modal_excite", "Excite" },
+        { "modal_listen", "Listen" }, { "modal_stereo", "Odd / Even" }, { "modal_decEnv", "Dec Env" },
+        { "modal_excFiltMode", "Type" }, { "modal_excShelfGain", "Shelf" }, { "modal_exciter", "Exciter" },
+        { "modal_excPitch", "Pitched Pulse" }, { "modal_velBright", "Vel → Bright" },
+        { "modal_hitY", "Strike Y" }, { "modal_pipe", "Pipe" } };
     const auto labelFor = [](const juce::String& id) { return shortLabels.count(id) ? shortLabels.at(id) : std::string(); };
     // Globals first (indices 0..4 feed ShellBindings), then every page control; all addressable by id.
     for (int index = 0; index < 5; ++index)
         bindings_.push_back(std::make_unique<ControlModelBinding>(model_.globalControl(index), onText, labelFor(model_.globalControl(index).parameterId())));
     for (auto* control : model_.controls())
         if (control->pageId() != ms::model::EditorModel::kEditorPage)
-            bindings_.push_back(std::make_unique<ControlModelBinding>(*control, onText, labelFor(control->parameterId())));
+            bindings_.push_back(std::make_unique<ControlModelBinding>(*control, onText, labelFor(control->parameterId()),
+                control->pageId() == ms::model::EditorModel::kModalPage ? &model_ : nullptr));
     for (auto& binding : bindings_) bindingById_[binding->model().parameterId().toStdString()] = binding.get();
-    addChildComponent(hwndComponent_);
     addChildComponent(edit_);
     edit_.onCommit = [this](const juce::String& text)
     {
         // ControlModel::commitText: the same unit parsing, rejection rules and single begin/end
         // gesture pair the UI contract test enforces for the JUCE editor.
-        const bool ok = editing_ != nullptr && editing_->commitText(text);
+        const bool ok = editing_ != nullptr && editingPage_ == model_.visagePage()
+            && bindingById_.at(editing_->parameterId().toStdString())->enabled() && editing_->commitText(text);
         if (ok) { edit_.close(); editing_ = nullptr; statusTitle_.clear(); statusText_.clear(); }
         else { statusTitle_ = "INVALID"; statusText_ = "That value is not accepted here. Esc cancels."; }
         refresh();
@@ -113,14 +118,15 @@ void VisageHostComponent::visibilityChanged() { updateAttachment(); }
 
 void VisageHostComponent::resized()
 {
-    hwndComponent_.setBounds(getLocalBounds());
     updateAttachment();
+    fitHostToPeer();
 }
 
 void VisageHostComponent::updateAttachment()
 {
-    const bool want = requested_ && !attachFailed_ && isShowing() && getPeer() != nullptr && !getLocalBounds().isEmpty();
-    if (want && !isRendering()) attach();
+    auto* peer = getPeer();
+    const bool want = requested_ && !attachFailed_ && isShowing() && peer != nullptr && !getLocalBounds().isEmpty();
+    if (want && (!isRendering() || hostPeer_ != peer->getNativeHandle())) attach();
     else if (!want && view_ != nullptr) detach();
 }
 
@@ -133,16 +139,14 @@ void VisageHostComponent::attach()
     registerHostClass();
     auto* peer = getPeer();
     if (peer == nullptr) return;
-    // A plain child HWND that JUCE positions and scales (HWNDComponent follows the editor's
-    // bounds, transform and DPI); Visage then fills it with its own D3D11 child window.
+    const auto parent = static_cast<HWND>(peer->getNativeHandle());
+    const juce::ScopedThreadDPIAwarenessSetter dpiScope(parent);
     auto host = CreateWindowExW(0, kHostClass, L"", WS_CHILD | WS_VISIBLE | WS_CLIPCHILDREN | WS_CLIPSIBLINGS,
-                                0, 0, 1, 1, static_cast<HWND>(peer->getNativeHandle()), nullptr,
-                                GetModuleHandleW(nullptr), nullptr);
+                                0, 0, 1, 1, parent, nullptr, GetModuleHandleW(nullptr), nullptr);
     if (host == nullptr) { attachFailed_ = true; return; }
     hostWindow_ = host;
-    hwndComponent_.setHWND(host);
-    hwndComponent_.setVisible(true);
-    hwndComponent_.setBounds(getLocalBounds());
+    hostPeer_ = parent;
+    fitHostToPeer();
     RECT client {};
     GetClientRect(host, &client);
     const int width = juce::jmax(1, static_cast<int>(client.right - client.left));
@@ -204,12 +208,30 @@ void VisageHostComponent::detach()
     {
         auto host = static_cast<HWND>(hostWindow_);
         hostWindow_ = nullptr;
+        hostPeer_ = nullptr;
+        nativeBounds_ = {};
         SetWindowLongPtrW(host, GWLP_USERDATA, 0);
-        hwndComponent_.setHWND(nullptr);
         DestroyWindow(host);
     }
 #endif
-    hwndComponent_.setVisible(false);
+}
+
+void VisageHostComponent::fitHostToPeer()
+{
+#if JUCE_WINDOWS
+    auto* peer = getPeer();
+    if (hostWindow_ == nullptr || peer == nullptr || peer->getNativeHandle() != hostPeer_) return;
+    // JUCE component coordinates already include the editor's transform. Convert to native
+    // pixels once, in the peer's DPI context, before sending the size to the GPU child.
+    const auto area = peer->getComponent().getLocalArea(this, getLocalBounds()).toFloat();
+    const auto bounds = (area * static_cast<float>(peer->getPlatformScaleFactor())).toNearestInt();
+    if (bounds == nativeBounds_ || bounds.isEmpty()) return;
+    const auto host = static_cast<HWND>(hostWindow_);
+    const juce::ScopedThreadDPIAwarenessSetter dpiScope(host);
+    if (SetWindowPos(host, nullptr, bounds.getX(), bounds.getY(), bounds.getWidth(), bounds.getHeight(),
+                     SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOOWNERZORDER))
+        nativeBounds_ = bounds;
+#endif
 }
 
 void VisageHostComponent::hostWindowResized(int physicalWidth, int physicalHeight)
@@ -256,12 +278,14 @@ void VisageHostComponent::handleCommand(Command command)
     if (command == Command::PresetPrevious) { stepPreset(-1); return; }
     if (command == Command::PresetNext) { stepPreset(1); return; }
     if (bridge_.onCommand) bridge_.onCommand(command);
+    if (command == Command::ShowMaster || command == Command::ShowResochord || command == Command::ShowModal) refresh();
 }
 
 // ---- typed entry ---------------------------------------------------------------------------
 void VisageHostComponent::beginTextEdit(ms::model::ControlModel& control, ms::ui::kit::DesignRect rect)
 {
     editing_ = &control;
+    editingPage_ = model_.visagePage();
     // Design coordinates equal editor coordinates (both 1080×720 logical); widen the box so the
     // EDIT is comfortable to type into. NativeValueEditor places the Win32 EDIT above the Visage
     // window (HWND_TOP among the peer's children).
@@ -277,10 +301,22 @@ void VisageHostComponent::beginTextEdit(ms::model::ControlModel& control, ms::ui
 // ---- per-tick state --------------------------------------------------------------------------
 void VisageHostComponent::refresh()
 {
+    if (!attaching_) updateAttachment();
     if (view_ == nullptr) return;
+    fitHostToPeer();
+    if (editing_ != nullptr && (editingPage_ != model_.visagePage()
+        || !bindingById_.at(editing_->parameterId().toStdString())->enabled()))
+    {
+        editing_->clearInputError();
+        edit_.close();
+        editing_ = nullptr;
+        statusTitle_.clear();
+        statusText_.clear();
+    }
     ms::ui::ShellInfo info;
     info.skin = bridge_.skin ? bridge_.skin() : 0;
-    info.modalPage = model_.showingModal();
+    info.page = model_.visagePage();
+    info.modalModel = model_.modalModel();
     info.version = JucePlugin_VersionString;
     info.presets = presetItems_;
     info.presetIndex = presetIndex_;
@@ -292,7 +328,9 @@ void VisageHostComponent::refresh()
     info.selectedString = model_.selectedString();
     const int root = juce::roundToInt(model_.control("reso_scRoot").value());
     info.rootPitchClass = juce::jlimit(0, 11, root);
-    info.showScale = juce::roundToInt(model_.control("reso_scMode").value()) == 1;
+    const int pitchMode = juce::roundToInt(model_.control("reso_scMode").value());
+    info.showScale = pitchMode == 1;
+    info.showRoot = pitchMode == 1 || pitchMode == 2;
     ScaleQuantizer quantizer;
     quantizer.setRoot(info.rootPitchClass);
     quantizer.setScaleType(static_cast<ScaleQuantizer::ScaleType>(juce::jlimit(0, ScaleQuantizer::NUM_SCALE_TYPES - 1,
@@ -305,6 +343,7 @@ void VisageHostComponent::refresh()
     const auto t = processor_.readTelemetry();
     live.peak = { t.peak[0], t.peak[1] };
     live.gainReductionDb = t.gainReductionDb;
+    live.sampleRate = static_cast<float>(processor_.getSampleRate());
     live.resochordAwake = t.resochordAwake;
     live.modalAwake = t.modalAwake;
     live.bypassed = t.bypassed;

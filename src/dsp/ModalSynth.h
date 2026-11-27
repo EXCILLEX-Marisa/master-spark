@@ -1,4 +1,5 @@
 #pragma once
+#include "ModalPresetData.h"
 
 #include "EffectProcessor.h"
 #include "GridMembrane.h"
@@ -262,7 +263,7 @@ public:
 
 private:
     static constexpr int MAX_MODES = 32;      // 绝对上限，用于预分配（0.6.4 起 Modes 参数上限同步 32，省 CPU）
-    static constexpr int PRESET_MODES = 32;    // 预设数据中定义的模态数量（0.6.4 起解析延拓到 32 项）
+    static constexpr int PRESET_MODES = ms::modal::presetModes;    // 预设数据中定义的模态数量（0.6.4 起解析延拓到 32 项）
     static constexpr int NUM_CHANNELS = 2;
 
     // ========================================================================
@@ -293,25 +294,11 @@ private:
     // ========================================================================
     // 形状预设数据结构（频率比分布）
     // ========================================================================
-    struct ShapePreset
-    {
-        const char* name;
-        std::array<float, PRESET_MODES> freqRatios;    // 频率比（相对于基频）
-    };
-
-    static const std::array<ShapePreset, NUM_SHAPES> shapePresets;
-
-    // ========================================================================
-    // 材质预设数据结构（衰减/振幅特性）
-    // ========================================================================
-    struct MaterialPreset
-    {
-        const char* name;
-        std::array<float, PRESET_MODES> decayRatios;    // 衰减比（相对于全局 decay）
-        std::array<float, PRESET_MODES> amplitudes;     // 振幅（线性增益）
-    };
-
-    static const std::array<MaterialPreset, NUM_MATERIALS> materialPresets;
+    using ShapePreset = ms::modal::ShapePreset;
+    using MaterialPreset = ms::modal::MaterialPreset;
+    static constexpr const auto& shapePresets = ms::modal::shapePresets;
+    static constexpr const auto& materialPresets = ms::modal::materialPresets;
+    static_assert(NUM_SHAPES == shapePresets.size() && NUM_MATERIALS == materialPresets.size());
 
     // ========================================================================
     // 当前状态

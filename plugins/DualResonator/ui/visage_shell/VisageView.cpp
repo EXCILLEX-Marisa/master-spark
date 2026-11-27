@@ -93,7 +93,7 @@ bool VisageView::saveSnapshotPng(const ShellInfo& info, const ShellLive& live, c
 {
     // Static stand-ins for the five global controls (values from the v3 mockup).
     kit::StaticBinding blend("BLEND", 0.62f, "38% R / 62% M"), mix("DRY / WET", 0.5f, "50%"),
-        output("OUTPUT", 24.0f / 36.0f, "+0.0 dB"), limiter("LIMITER", 1.0f, "On"), bypass("BYPASS", 0.0f, "Off");
+        output("Output", 24.0f / 36.0f, "0.0 dB"), limiter("LIMITER", 1.0f, "On"), bypass("BYPASS", 0.0f, "Off");
     // ...and for the Resochord page (board 01 values).
     std::map<std::string, std::unique_ptr<kit::StaticBinding>> page;
     const auto put = [&page](const std::string& id, const char* label, float v, std::string text = {}) -> kit::StaticBinding&
@@ -120,7 +120,7 @@ bool VisageView::saveSnapshotPng(const ShellInfo& info, const ShellLive& live, c
         put("reso_c" + n + "Fb", "FEEDBACK", 0.80f, "80%");
         put("reso_c" + n + "Damp", "DAMPING", 0.62f, "8.00 kHz");
         put("reso_c" + n + "Lv", "LEVEL", lv[s], std::to_string(static_cast<int>(lv[s] * 100.0f + 0.5f)) + "%");
-        put("reso_det" + n, "DETUNE", 0.49f, det[s]);
+        put("reso_det" + n, "Detune", 0.49f, det[s]).withRange(-100, 100);
     }
     put("reso_combMode", "STRING MODEL", 0.2f, "Harmonic / Negative 0.40");
     put("reso_strike", "STRIKE", 0.35f, "0.35");
@@ -132,8 +132,40 @@ bool VisageView::saveSnapshotPng(const ShellInfo& info, const ShellLive& live, c
     put("reso_evenLevel", "EVEN", 0.3f, "0.30");
     put("reso_shimmer", "SHIMMER", 0.6f, "0.60");
     put("reso_outputPosition", "PICKUP", 0.18f, "0.18");
-    put("reso_tilt", "TILT", 0.6f, "0.20");
+    put("reso_tilt", "Tilt", 0.6f, "+0.20").withRange(-1, 1);
     put("reso_combSpread", "SPREAD", 0.7f, "0.70");
+    // Board 02 uses the same bindings as the live ModalSynth page, including its disabled states.
+    const bool modal = info.modalModel == 0, grid = info.modalModel == 2;
+    put("modal_scMode", "PITCH MODE", 0).withChoices({ "Free", "Scale", "Scale All", "MIDI", "MIDI All" }, 1);
+    put("modal_scRoot", "ROOT", 0).withChoices({ "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B" }, 9);
+    put("modal_scType", "SCALE", 0).withChoices({ "Major", "Natural Minor", "Harmonic Minor" }, 0);
+    put("modal_freq", "FREQUENCY", 220.0f / 5000, "220.0 Hz").withRange(0, 5000).withSecondary("A3");
+    put("modal_shape", "SHAPE", 0.37f / 7, "Plate / Beam 0.37").withRange(0, 7).setVisible(modal);
+    put("modal_mat", "MATERIAL", 0, "Metal").withRange(0, 4).setVisible(modal);
+    put("modal_freeze", "FREEZE", 0, "Off");
+    put("modal_decay", "DECAY", 1.0f / 10, "1.00 s").withRange(0, 10);
+    put("modal_bright", "BRIGHT", 0.35f, "0.70").withRange(0, 2).setVisible(!grid);
+    put("modal_stretch", "STRUCT", 0.25f, "0.25").setVisible(modal);
+    put("modal_spread", "SPREAD", 0.50f, "1.00").withRange(0, 2).setVisible(!grid);
+    put("modal_inharm", "INHARM", 0, "0.00");
+    put("modal_tension", "TENSION", 0, "0.00").setVisible(modal);
+    put("modal_pipe", "PIPE", 0, "Off").setVisible(info.modalModel == 1);
+    put("modal_excite", "EXCITE", 0.27f, "0.27").setVisible(modal || grid);
+    put("modal_listen", "LISTEN", 0.41f, "0.41").setVisible(modal || grid);
+    put("modal_hitY", "STRIKE Y", 0.5f, "0.50").setVisible(grid);
+    put("modal_stereo", "ODD/EVEN", 0, "0.00").setVisible(modal);
+    put("modal_modes", "MODES", 20.0f / 28, "24").withRange(4, 32).setVisible(modal);
+    put("modal_decEnv", "DEC ENV", 0.30f, "0.30").setVisible(modal);
+    put("modal_harmonics", "DRIVE", 0, "0.00");
+    put("modal_excFiltMode", "TYPE", 0).withChoices({ "Off", "LP", "HP", "BP", "Comb", "Formant", "Hi Shelf" }, 3);
+    put("modal_excFiltCut", "CUTOFF", 4900.0f / 14900, "5.0 kHz").withRange(100, 15000);
+    put("modal_excShelfGain", "SHELF", 0, "0 dB").withRange(0, 36).disabled();
+    put("modal_exciter", "Exciter", 1, "On");
+    put("modal_excPitch", "Pitched Pulse", 0, "Off");
+    put("modal_hammer", "Hammer", 0.4f, "0.40");
+    put("modal_hardness", "Hardness", 0.5f, "0.50");
+    put("modal_velBright", "Vel → Bright", 0.20f, "0.20").setVisible(modal);
+    output.withRange(-24, 12);
     const auto find = [&page](const std::string& id) -> kit::Binding*
     {
         const auto found = page.find(id);

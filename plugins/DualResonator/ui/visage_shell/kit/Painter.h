@@ -48,7 +48,6 @@ public:
     {
         c_.roundedRectangleBorder(x * k_, y * k_, w * k_, h * k_, r * k_, t * k_);
     }
-    void topRounded(float x, float y, float w, float h, float r) { c_.topRoundedRectangle(x * k_, y * k_, w * k_, h * k_, r * k_); }
     void circle(float cx, float cy, float r) { c_.circle((cx - r) * k_, (cy - r) * k_, 2.0f * r * k_); }
     void ring(float cx, float cy, float r, float t) { c_.ring((cx - r) * k_, (cy - r) * k_, 2.0f * r * k_, t * k_); }
     void segment(float x0, float y0, float x1, float y1, float t, bool round = true)
@@ -62,13 +61,7 @@ public:
     void text(const std::string& s, float x, float baseline, float size, std::uint32_t argb, Align = Align::Left, bool bold = false);
     float textWidth(const std::string& s, float size, bool bold);
 
-    // v3 textures and print details (MI palette/texture language).
-    void dotGrid(float x, float y, float w, float h, float spacing = 8.0f, float r = 0.75f, float alpha = 0.13f);
-    void hatch(float x, float y, float w, float h, float spacing = 5.0f, float alpha = 0.16f);
-    void screenGrid(float x, float y, float w, float h);
-    void registration(float x, float y);
     void glyph(Glyph, float x, float y, std::uint32_t argb);
-    void shadowCircle(float cx, float cy, float r);
 
 private:
     visage::Canvas& c_;

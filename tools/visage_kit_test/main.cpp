@@ -63,18 +63,18 @@ void resochordPage(KitContext& ctx)
         frame->mouseDrag(mouse(x - frame->designRect().x, y - frame->designRect().y));
         frame->mouseUp(mouse(x - frame->designRect().x, y - frame->designRect().y));
     };
-    const float rowY = 56 + 50;   // string 1 row centre (design space)
+    const float rowY = 64 + 46;   // string 1 row centre (design space)
     auto& on5 = *page["reso_c5On"];
-    press(26, rowY + 4 * 28);
+    press(26, rowY + 4 * 30);
     check(on5.normalised() == 1.0f && on5.begins == 1 && on5.ends == 1, "page: string 5 LED switches the string on with one gesture pair");
     auto& lv2 = *page["reso_c2Lv"];
-    auto* bar = press(698 + 10, rowY + 28);
+    auto* bar = press(650 + 10, rowY + 30);
     check(bar != nullptr && lv2.begins == 1, "page: level bar press begins a gesture");
-    drag(bar, 698 + 55, rowY + 28);
+    drag(bar, 650 + 26.5f, rowY + 30);
     check(lv2.ends == 1 && std::abs(lv2.normalised() - 0.5f) < 0.01f, "page: level bar drag maps x to level, one pair");
-    press(400, rowY + 3 * 28);
+    press(400, rowY + 3 * 30);
     check(selected == 3, "page: clicking a row selects that string (navigation only)");
-    press(612 + 2 * 23.3f + 5, 56 + 262 + 11);
+    press(654 + 2 * 30 + 5, 337);
     check(selected == 2, "page: inspector selector picks string 3");
     // Inspector feedback knob follows the selected string and keeps a gesture on one parameter.
     ms::ui::ShellInfo info;
@@ -82,21 +82,149 @@ void resochordPage(KitContext& ctx)
     root.setInfo(info);
     auto& fb3 = *page["reso_c3Fb"];
     auto& fb5 = *page["reso_c5Fb"];
-    auto* knob = press(12 + 636, 56 + 262 + 68);
+    auto* knob = press(800, 400);
     check(knob != nullptr && fb3.begins == 1, "page: inspector knob edits the selected string");
     info.selectedString = 4;
     root.setInfo(info);
-    drag(knob, 12 + 636, 56 + 262 + 68 - 40);
+    drag(knob, 800, 360);
     check(fb3.ends == 1 && fb3.sets >= 1 && fb5.begins == 0 && fb5.sets == 0, "page: selection change mid-drag cannot split the gesture");
     auto& pickup = *page["reso_outputPosition"];
-    auto* handle = press(140 + 0.18f * 512, 56 + 30);
+    auto* handle = press(171 + 0.18f * 420, 91);
     check(handle != nullptr && pickup.begins == 1, "page: pickup handle grabs");
-    drag(handle, 140 + 0.5f * 512, 56 + 30);
+    drag(handle, 171 + 0.5f * 420, 91);
     check(pickup.ends == 1 && std::abs(pickup.normalised() - 0.5f) < 0.02f, "page: pickup handle drag moves the pickup");
-    info.modalPage = true;
+    info.page = ms::ui::Page::Modal;
     root.setInfo(info);
     check(root.hit(26, rowY) == nullptr || root.hit(26, rowY)->designRect().w >= 800, "page: Resochord controls are inert while ModalSynth is shown");
 }
+
+void modalPage(KitContext& ctx)
+{
+    StaticBinding excite("EXCITE", 0.27f), listen("LISTEN", 0.41f), cutoff("CUTOFF", 0.6f),
+        type("TYPE", 0), frequency("FREQUENCY", 0.6f), shape("SHAPE", 0), pipe("PIPE", 0), hitY("STRIKE Y", 0.5f);
+    cutoff.disabled();
+    type.withChoices({ "Off", "LP", "HP", "BP", "Comb", "Formant", "Hi Shelf" }, 0);
+    pipe.setVisible(false);
+    hitY.setVisible(false);
+    const std::map<std::string, Binding*> controls {
+        { "modal_excite", &excite }, { "modal_listen", &listen }, { "modal_excFiltCut", &cutoff }, { "modal_excFiltMode", &type },
+        { "modal_freq", &frequency }, { "modal_shape", &shape }, { "modal_pipe", &pipe }, { "modal_hitY", &hitY }
+    };
+    ms::ui::ShellBindings bindings;
+    bindings.find = [&controls](const std::string& id) -> Binding*
+    {
+        const auto found = controls.find(id);
+        return found == controls.end() ? nullptr : found->second;
+    };
+    ms::ui::ShellRoot root(ctx, bindings, {});
+    const auto press = [&root](float x, float y, int clicks = 1) -> KitFrame*
+    {
+        auto* frame = root.hit(x, y);
+        if (frame) frame->mouseDown(mouse(x - frame->designRect().x, y - frame->designRect().y, clicks));
+        return frame;
+    };
+    const auto drag = [](KitFrame* frame, float x, float y)
+    {
+        if (frame == nullptr) return;
+        frame->mouseDrag(mouse(x - frame->designRect().x, y - frame->designRect().y));
+        frame->mouseUp(mouse(x - frame->designRect().x, y - frame->designRect().y));
+    };
+    ms::ui::ShellInfo info;
+    info.page = ms::ui::Page::Modal;
+    root.setInfo(info);
+    constexpr float exciteX = 750 + 79 + 0.27f * 165;
+    constexpr float exciteY = 64 + 106;
+    constexpr float listenX = 750 + 79 + 0.41f * 165;
+    constexpr float listenY = 64 + 151;
+    auto* exc = press(exciteX, exciteY);
+    drag(exc, exciteX + 49.5f, exciteY);
+    check(excite.begins == 1 && excite.ends == 1 && std::abs(excite.normalised() - 0.57f) < 0.01f
+        && listen.sets == 0, "Modal body: excitation drag only edits excitation");
+    auto* pickup = press(listenX, listenY);
+    drag(pickup, listenX - 33, listenY);
+    check(listen.begins == 1 && listen.ends == 1 && std::abs(listen.normalised() - 0.21f) < 0.01f,
+          "Modal body: pickup drag is independent and has one begin/end pair");
+    auto* blocked = press(840, 630);
+    drag(blocked, 840, 580);
+    check(dynamic_cast<Knob*>(blocked) != nullptr && cutoff.begins == 0 && cutoff.sets == 0, "Modal input: disabled cutoff ignores drags");
+    check(dynamic_cast<Dropdown*>(root.hit(960, 588)) != nullptr && type.choices().size() == 7,
+          "Modal input: all seven filter options have a dropdown on the page");
+    press(304, 400, 2);
+    check(frequency.textEdits == 1 && frequency.lastEditRect.y == 391, "Modal pitch: frequency readout requests typed entry");
+
+    auto* pickupAgain = press(listenX - 33, listenY);
+    info.page = ms::ui::Page::Resochord;
+    root.setInfo(info);
+    drag(pickupAgain, listenX + 100, listenY);
+    check(pickupAgain != nullptr && listen.begins == 2 && listen.ends == 2 && listen.sets == 1 && root.hit(listenX, listenY) != pickupAgain,
+          "Modal body: changing pages ends the gesture and removes the pickup hit target");
+
+    info.page = ms::ui::Page::Modal;
+    info.modalModel = 1;
+    pipe.setVisible(true);
+    shape.setVisible(false);
+    excite.setVisible(false);
+    listen.setVisible(false);
+    root.setInfo(info);
+    check(root.hit(466, 384) == nullptr && dynamic_cast<Toggle*>(root.hit(52, 626)) != nullptr,
+          "Modal legacy Strings: pipe replaces unavailable Modal controls");
+    info.modalModel = 2;
+    pipe.setVisible(false);
+    hitY.setVisible(true);
+    root.setInfo(info);
+    check(root.hit(52, 626) == nullptr && dynamic_cast<Knob*>(root.hit(607, 585)) != nullptr,
+          "Modal legacy Grid: Strike Y is reachable and Pipe is absent");
+}
+void masterPage(KitContext& ctx)
+{
+    using ms::ui::Page;
+    StaticBinding blend("Blend", 0.38f), mix("Dry / Wet", 0.5f), output("Output", 2.0f / 3, "0.0 dB"),
+        limiter("Limiter", 1), bypass("Bypass", 0), exciter("Exciter", 0), pitch("Pitched Pulse", 0), hammer("Hammer", 0.4f),
+        hardness("Hardness", 0.5f), brightness("Vel → Bright", 0.2f);
+    output.withRange(-24, 12);
+    const std::map<std::string, Binding*> midi {
+        { "modal_exciter", &exciter }, { "modal_excPitch", &pitch }, { "modal_hammer", &hammer },
+        { "modal_hardness", &hardness }, { "modal_velBright", &brightness }
+    };
+    Page requested = Page::Modal;
+    ms::ui::ShellRoot root(ctx, { &blend, &mix, &output, &limiter, &bypass,
+        [&midi](const std::string& id) { const auto found = midi.find(id); return found == midi.end() ? nullptr : found->second; } },
+        { [&requested](ms::ui::Command command)
+          {
+              if (command == ms::ui::Command::ShowMaster) requested = Page::Master;
+          }, {}, {} });
+    const auto press = [&root](float x, float y) -> KitFrame*
+    {
+        auto* frame = root.hit(x, y);
+        if (frame != nullptr) frame->mouseDown(mouse(x - frame->designRect().x, y - frame->designRect().y));
+        return frame;
+    };
+    ms::ui::ShellInfo info;
+    info.page = Page::Modal;
+    root.setInfo(info);
+    check(root.hit(390, 453) == nullptr && root.hit(550, 453) == nullptr, "ModalSynth has no exciter toggles");
+    press(310, 24);
+    check(requested == Page::Master, "Master Play is reachable from the header");
+    info.page = requested;
+    root.setInfo(info);
+    check(root.hit(180, 543) == nullptr && root.hit(272, 695) == nullptr, "Master routes and blend-free footer have no hit target");
+    press(390, 453);
+    press(550, 453);
+    press(748, 641);
+    press(908, 641);
+    check(exciter.sets == 1 && pitch.sets == 1 && limiter.sets == 1 && bypass.sets == 1,
+          "Master toggles send exactly one write to each existing binding");
+    auto* ring = press(540, 250);
+    auto* hard = press(540, 596);
+    check(ring != nullptr && hard != nullptr && blend.begins == 1 && hardness.begins == 1, "Master ring and MIDI arc begin gestures");
+    info.page = Page::Resochord;
+    root.setInfo(info);
+    check(blend.ends == 1 && hardness.ends == 1 && root.hit(272, 695) != nullptr,
+          "Leaving Master ends both gestures and exposes the shared engine blend shortcut");
+    check(output.zeroPosition() && std::abs(*output.zeroPosition() - 2.0f / 3) < 0.0001f,
+          "Signed range normalizes zero at the actual datum");
+}
+
 }
 
 int main()
@@ -106,8 +234,8 @@ int main()
 
     {   // Knob drag: one begin/end pair, 200 design px = full range, Shift = 10x finer.
         StaticBinding b("FEEDBACK", 0.25f, "25 %");
-        Knob knob(ctx, 100, 100, KnobSpec {}, b);
-        const float cx = knob.designRect().w * 0.5f, cy = Knob::kBubbleSpace + 23.0f + 4.0f;
+        Knob knob(ctx, { 100, 100, 112, 44 }, b, &Theme::reso);
+        const float cx = 98, cy = 22;
         knob.mouseDown(mouse(cx, cy));
         knob.mouseDrag(mouse(cx, cy - 50));
         knob.mouseDrag(mouse(cx, cy - 100));
@@ -125,7 +253,7 @@ int main()
         const int begins = b.begins;
         knob.mouseDown(mouse(cx, cy, 2));
         check(b.resets == 1 && b.begins == begins && !knob.isDragging(), "double-click on the knob restores default, no drag gesture");
-        knob.mouseDown(mouse(cx, cy + 23.0f + 22.0f, 2));
+        knob.mouseDown(mouse(30, cy, 2));
         check(b.textEdits == 1 && b.resets == 1, "double-click on the value requests typed entry");
         check(b.lastEditRect.x >= knob.designRect().x && b.lastEditRect.y > knob.designRect().y
               && b.lastEditRect.x + b.lastEditRect.w <= knob.designRect().x + knob.designRect().w, "typed-entry rect lies inside the knob, in root coordinates");
@@ -133,7 +261,7 @@ int main()
     {   // Disabled controls are inert.
         StaticBinding b("OFF", 0.5f);
         b.disabled();
-        Knob knob(ctx, 50, 50, KnobSpec {}, b);
+        Knob knob(ctx, { 50, 50, 112, 44 }, b, &Theme::reso);
         knob.mouseDown(mouse(40, 50));
         knob.mouseDrag(mouse(40, 0));
         knob.mouseUp(mouse(40, 0));
@@ -171,6 +299,8 @@ int main()
         check(b.textEdits == 1 && b.lastEditRect.x == 10 && b.lastEditRect.w == 170, "readout double-click requests typed entry");
     }
     resochordPage(ctx);
+    modalPage(ctx);
+    masterPage(ctx);
     std::printf("%s: %d failure(s)\n", failures == 0 ? "PASS" : "FAIL", failures);
     return failures == 0 ? 0 : 1;
 }

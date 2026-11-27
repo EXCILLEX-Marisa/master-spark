@@ -18,6 +18,7 @@ public:
     ~DualResonatorEditor() override;
     void paint(juce::Graphics&) override;
     void resized() override;
+    void visibilityChanged() override;
     void showEnginePage(bool modal);
     void showSection(bool modal, int section);
     void selectString(int string);
@@ -31,8 +32,7 @@ public:
     // The JUCE view of one control: only for view-level checks (native EDIT, readout hit box).
     ParameterControl* viewFor(const juce::String& parameterId) const;
 #if MS_ENABLE_VISAGE
-    // P0 spike: request the Visage renderer for this instance (off by default; the JUCE
-    // controls stay alive underneath and remain the source of truth for the tests).
+    // Select the Windows renderer for this editor instance.
     void setVisageRendererRequested(bool);
     bool isVisageRendering() const noexcept;
 #endif

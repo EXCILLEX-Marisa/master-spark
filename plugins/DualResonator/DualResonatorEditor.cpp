@@ -213,8 +213,14 @@ DualResonatorEditor::DualResonatorEditor(DualResonatorProcessor& processor)
     lookAndFeel_.setSkin(skin_);
     showEnginePage(false);
     setResizable(false, false);
-    setResizeLimits(DualResonatorProcessor::editorWidth, DualResonatorProcessor::editorHeight,
-        DualResonatorProcessor::editorWidth, DualResonatorProcessor::editorHeight);
+    // JUCE Standalone also applies the editor's constrainer to its outer window. Its content
+    // is already transformed by UI Scale, so constraining it to 1080 x 720 clips that content.
+    // resized() still enforces the fixed logical editor size and the window is non-resizable.
+    if (processor_.wrapperType == juce::AudioProcessor::wrapperType_Standalone)
+        setConstrainer(nullptr);
+    else
+        setResizeLimits(DualResonatorProcessor::editorWidth, DualResonatorProcessor::editorHeight,
+            DualResonatorProcessor::editorWidth, DualResonatorProcessor::editorHeight);
     setSize(DualResonatorProcessor::editorWidth, DualResonatorProcessor::editorHeight);
     tooltips_ = std::make_unique<juce::TooltipWindow>(this, 350);
     {
@@ -239,6 +245,7 @@ DualResonatorEditor::DualResonatorEditor(DualResonatorProcessor& processor)
                 case ms::ui::Command::Save: choosePreset(true); break;
                 case ms::ui::Command::Clear: processor_.reset(); refreshContext(); break;
                 case ms::ui::Command::Settings: showSettings(); break;
+                case ms::ui::Command::ShowMaster: model_->showMasterPage(); break;
                 case ms::ui::Command::ShowResochord: showEnginePage(false); break;
                 case ms::ui::Command::ShowModal: showEnginePage(true); break;
                 case ms::ui::Command::PresetPrevious: case ms::ui::Command::PresetNext: break;   // handled by the host
@@ -250,10 +257,8 @@ DualResonatorEditor::DualResonatorEditor(DualResonatorProcessor& processor)
         visageHost_ = std::make_unique<VisageHostComponent>(processor_, *model_, std::move(bridge));
         addAndMakeVisible(*visageHost_);   // last child: covers the JUCE editor when rendering
         visageHost_->setBounds(getLocalBounds());
-        // P0 opt-in per process: MASTER_SPARK_RENDERER=visage. Never persisted, so tests and
-        // existing projects always open the JUCE renderer.
-        if (juce::SystemStats::getEnvironmentVariable("MASTER_SPARK_RENDERER", {}).equalsIgnoreCase("visage"))
-            visageHost_->setRenderingRequested(true);
+        const auto renderer = juce::SystemStats::getEnvironmentVariable("MASTER_SPARK_RENDERER", {});
+        visageHost_->setRenderingRequested(!renderer.equalsIgnoreCase("juce"));
     }
 #endif
     startTimerHz(15);
@@ -349,6 +354,13 @@ void DualResonatorEditor::timerCallback()
 #endif
 }
 
+void DualResonatorEditor::visibilityChanged()
+{
+#if MS_ENABLE_VISAGE
+    if (visageHost_ != nullptr) visageHost_->refresh();
+#endif
+}
+
 void DualResonatorEditor::resized()
 {
     if (getWidth() != DualResonatorProcessor::editorWidth || getHeight() != DualResonatorProcessor::editorHeight)
@@ -383,7 +395,18 @@ void DualResonatorEditor::showSettings()
 {
     juce::PopupMenu menu; menu.setLookAndFeel(&lookAndFeel_);
     menu.addSectionHeader("Appearance / this instance");
-    menu.addItem(1, "Graphite / Sea Glass", true, skin_ == 0); menu.addItem(2, "Neutral / Warm Porcelain", true, skin_ == 1);
+#if MS_ENABLE_VISAGE
+    if (isVisageRendering())
+    {
+        menu.addItem(1, "Carbon", true, skin_ == 0);
+        menu.addItem(2, "Limestone", true, skin_ == 1);
+    }
+    else
+#endif
+    {
+        menu.addItem(1, "Graphite / Sea Glass", true, skin_ == 0);
+        menu.addItem(2, "Neutral / Warm Porcelain", true, skin_ == 1);
+    }
     menu.addSeparator();
     menu.addSectionHeader("UI Scale / this instance");
     const float scales[] = { 0.75f, 0.90f, 1.00f, 1.10f, 1.25f, 1.50f };

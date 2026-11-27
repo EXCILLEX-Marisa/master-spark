@@ -50,6 +50,7 @@ public:
 
 private:
     void updateAttachment();
+    void fitHostToPeer();
     void attach();
     void detach();
     void rescanPresets();
@@ -65,10 +66,12 @@ private:
     int presetIndex_ = -1;
     juce::String presetName_ = "Init";
     std::vector<ms::ui::PresetItem> presetItems_;
-    juce::HWNDComponent hwndComponent_;
     void* hostWindow_ = nullptr;
+    void* hostPeer_ = nullptr;
+    juce::Rectangle<int> nativeBounds_;
     std::unique_ptr<ms::ui::VisageView> view_;
     NativeValueEditor edit_;
+    ms::ui::Page editingPage_ = ms::ui::Page::Resochord;
     ms::model::ControlModel* editing_ = nullptr;
     std::string statusTitle_, statusText_;
     std::vector<float> scope_;

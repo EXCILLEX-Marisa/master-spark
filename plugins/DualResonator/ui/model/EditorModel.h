@@ -3,6 +3,7 @@
 // the visibility/enable/layout rules that used to live in DualResonatorEditor::EnginePage.
 // Pure functions of the APVTS values plus navigation state; safe to use with no window or GPU.
 #include "ControlModel.h"
+#include "../EditorPage.h"
 
 #include <array>
 #include <map>
@@ -33,12 +34,18 @@ public:
 
     // ---- navigation (never writes a parameter) -----------------------------------------
     void showEnginePage(bool modal);
+    void showMasterPage() noexcept { visagePage_ = ui::Page::Master; }
+    ui::Page visagePage() const noexcept { return visagePage_; }
     void showSection(bool modal, int section);    // Resochord has one section; out-of-range is clamped
     void selectString(int string);
     bool showingModal() const noexcept { return showingModal_; }
     int modalSection() const noexcept { return section_; }
     int selectedString() const noexcept { return selectedString_; }
     int modalModel() const noexcept { return modalModel_; }
+    bool isModalMidiControl(const juce::String& id) const;
+    // The Visage pages share the fallback editor’s model and enable rules.
+    bool modalControlAvailable(const juce::String& id) const;
+    bool modalControlEnabled(const juce::String& id) const;
 
     // ---- geometry -------------------------------------------------------------------------
     Bounds pageBounds(const juce::String& pageId) const;   // local bounds of the page itself
@@ -67,6 +74,7 @@ private:
     std::array<std::array<ControlModel*, 6>, 6> strings_ {};
     std::map<juce::String, ControlModel*> modal_;
     bool showingModal_ = false;
+    ui::Page visagePage_ = ui::Page::Resochord;
     int section_ = 0, selectedString_ = 0;
     int modalModel_ = -1, modalFilter_ = -1;
     bool midiEnabled_ = false, hammerEnabled_ = false;

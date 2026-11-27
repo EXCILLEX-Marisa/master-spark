@@ -1,10 +1,10 @@
 # MASTER SPARK 界面迁移交接文档
 
-更新日期：2026-11-20。本文是继续这项工作所需的全部上下文，细节记录分布在下面的链接里。
+本文记录 2026-11-23 的 P5 里程碑。Windows 正式插件从 Rev 03 起默认使用新版 Visage，开发、构建及验收记录见 [Rev 03](rev03/README.md)。以下内容保留 P5 时的版本和验证结果。
 
 | 文档 | 内容 |
 |---|---|
-| [visage-migration-plan.md](visage-migration-plan.md) | 迁移计划，以及 P1–P4 每阶段的完成记录（最权威） |
+| [visage-migration-plan.md](visage-migration-plan.md) | 迁移计划，以及 P1–P4 每阶段的完成记录 |
 | [p0-visage-spike.md](p0-visage-spike.md) | P0 技术验证的构建手册与验收清单 |
 | [mockups/master-spark-ui-v3.html](mockups/master-spark-ui-v3.html) | **定稿设计 v3**（Arturia 式数字界面 × MI 配色与纹理），导出图在 `mockups/png/v3-*.png` |
 | [research/](research/) | 现有编辑器、参数、处理器、测试合同的调研，以及核对过源码的 Visage 参考（`visage-verified.md`） |
@@ -13,7 +13,7 @@ v1（`master-spark-ui.html`）和 v2（`master-spark-ui-v2.html`）是被否决�
 
 ## 1. 现状一句话
 
-插件仍以 JUCE 编辑器为默认界面，行为与 0.6.24 一致。打开 CMake 选项 `MS_ENABLE_VISAGE` 后，同一个编辑器里可以叠加一个 Visage（GPU）渲染器：顶栏、预设浏览器、MASTER 列、状态栏和 Resochord 整页已经是 v3 设计并接上真实参数，ModalSynth 页仍是占位。
+插件仍以 JUCE 编辑器为默认界面，行为与 0.6.24 一致。打开 CMake 选项 `MS_ENABLE_VISAGE` 后，同一个编辑器里可以叠加一个 Visage（GPU）渲染器：顶栏、预设浏览器、MASTER 列、状态栏、Resochord 和 ModalSynth 都已接入 v3 设计和真实参数。
 
 | 阶段 | 状态 | 内容 |
 |---|---|---|
@@ -22,8 +22,8 @@ v1（`master-spark-ui.html`）和 v2（`master-spark-ui-v2.html`）是被否决�
 | P2 | ✅ | v3 组件库 `ui/visage_shell/kit/`（不依赖 JUCE），`kit::Binding` 接口，`ControlModelBinding` 适配器 |
 | P3 | ✅ | v3 外壳、`PresetLibrary`、处理器遥测（电平、GR、示波器、MIDI、CPU） |
 | P4 | ✅ | v3 Resochord 页（弦主屏、PITCH、STRING 检查器、四个模块与小屏），每弦能量遥测 |
-| **P5** | ⏳ 下一步 | v3 ModalSynth 页 |
-| **P6** | ⏳ | 收尾：Visage 成为默认渲染器，删除 JUCE 视图，测试与截图迁移，无障碍，宿主 × DPI 矩阵 |
+| P5 | ✅ | v3 ModalSynth 页：模态谱、位置拖动、输入与 MIDI 激励、旧 Strings / Grid 工程 |
+| **P6** | ⏳ 下一步 | 默认渲染器、测试与截图迁移、无障碍、宿主 × DPI 矩阵 |
 
 ## 2. 构建与运行（Windows）
 
@@ -59,7 +59,7 @@ ctest --test-dir build/visage-p0 -C Release --output-on-failure
 - 设置环境变量 `$env:MASTER_SPARK_RENDERER='visage'` 后启动 `build/visage-p0/MiawyResonator_artefacts/Release/Standalone/MASTER SPARK.exe`，或者在 Settings → Renderer 里切换。
 - 预设目录：`$env:MASTER_SPARK_PRESETS='<repo>/presets/0.6.7'`。
 - `docs/ui-redesign/p3/capture-standalone.ps1 -Exe <exe> -Out <png>` 会启动程序、截取窗口后关闭。
-- 离屏渲染：`MasterSparkVisageSnapshot.exe <输出目录>`，输出外壳 8 张 + 组件样板 4 张。
+- 离屏渲染：`MasterSparkVisageSnapshot.exe <输出目录>`，输出外壳 8 张、旧 Strings / Grid 各 1 张和组件样板 4 张。
 
 ## 3. 代码地图
 
@@ -74,13 +74,14 @@ plugins/DualResonator/
   ui/ControlModelBinding.*      ControlModel → kit::Binding 适配（插件侧唯一同时接触两边的地方）
   ui/VisageHostComponent.*      子 HWND + VisageView；绑定、遥测、预设库、原生 EDIT
   ui/visage_shell/VisageView.*  框架边界：ShellInfo / ShellLive / ShellBindings / ShellCallbacks
-  ui/visage_shell/Shell.*       v3 外壳（顶栏、MASTER、状态栏、ModalSynth 占位）
+  ui/visage_shell/Shell.*       v3 外壳（顶栏、MASTER、状态栏）
   ui/visage_shell/ResochordPage.cpp   v3 Resochord 页
+  ui/visage_shell/ModalPage.cpp      v3 ModalSynth 页
   ui/visage_shell/kit/          Theme / Painter / Binding / Widgets / KitBoard（v3 组件库）
 src/dsp/Resochord.*             新增 takeCombPeak（每弦能量，纯观测）
 src/dsp/OutputLimiter.h         新增 gain()（只读）
 tools/visage_snapshot/          离屏截图（CTest visage_shell_snapshots）
-tools/visage_kit_test/          无窗口交互合同（CTest visage_kit_interaction，24 项）
+tools/visage_kit_test/          无窗口交互合同（CTest visage_kit_interaction）
 ```
 
 ## 4. 必须守住的约定
@@ -93,38 +94,27 @@ tools/visage_kit_test/          无窗口交互合同（CTest visage_kit_interac
 6. **数值文本输入始终用原生 Win32 EDIT**（IME、剪贴板）。解析统一走 `ControlModel::commitText`。
 7. **设计坐标为 1080×720**，并且等于编辑器的逻辑坐标。`KitContext::k` 负责缩放。新页面的坐标照抄 v3 HTML。
 
-## 5. 下一步：P5（v3 ModalSynth 页）
+## 5. P5 完成记录（v3 ModalSynth 页）
 
-依据：v3 第 02 张（`mockups/png/v3-modal-*.png`），HTML 中的 `modal()` 函数给出了全部坐标。参照 `ResochordPage.cpp` 的写法新建 `ModalPage.cpp`，挂在 `Page::Modal` 上，然后删除 `Shell.cpp` 里的 `PagePlaceholder`。
+- ModalSynth 接入 MODES、PITCH、BODY、RESONANCE、POSITION、INPUT 和 MIDI EXCITER。BODY 中的激励与拾音点可独立拖动，频率读数可双击使用 Win32 EDIT。
+- 模态谱是参数预览。形状频率比、材质幅度与 DSP 共用同一组常量，并按当前参数估算频率、振幅和 T60。界面标注 PARAMETER PREVIEW，使用静态参数和设定基频计算。
+- Sound 和 MIDI 激励同屏。旧工程恢复 Strings / Grid 时显示 LEGACY，沿用 EditorModel 的可用控件及启用规则。旧模式选择仍由存档或宿主自动化恢复。
+- Windows Standalone 的固定逻辑尺寸仍为 1080×720。外窗跟随插件缩放，Visage 以宿主坐标更新原生窗口。在 Windows 125% 与插件 125% 的组合下，确认 1688×1125 的 Visage 客户区可完整显示。
+- 交互测试覆盖激励点、拾音点、切页结束手势、TYPE 选项、禁用状态、频率输入请求及旧模型控件。快照覆盖两套皮肤、两个引擎、1×/2×，以及旧 Strings / Grid 的 1×布局。
 
-1. **MODES 主屏（12,56,830,250）**：
-   - 左侧模态谱：发光柱按对数频率排布，奇模态青色、偶模态紫色，柱顶短线表示 T60，激励强的模态下方有琥珀点。
-   - 右侧物体视图：当前 Shape 的线稿；激励点 ● 绑定 `modal_excite`，拾音点 ▲ 绑定 `modal_listen`，两者都可拖动；下方是材质条。
-   - **数据来源**：先用参数按引擎公式在 UI 侧计算。公式见 `research/modal_params.md` §2：比率表按 Shape 插值，幅度 = 材质 × sin²(π·excite·n) × sin²(π·listen·n)，Q 与 T60 也在那里。HTML 原型已经按这套公式画过。
-   - 如果要显示 tension 和瞬态这类动态，需要在音频线程把 `ModalSynth` 的模态快照复制进 atomics（seqlock 或双缓冲）。**不要在 UI 线程直接调用 `ModalSynth` 的 getter**，它们不是线程安全的。
-2. **PITCH（12,318,400,120）**：模式分段（Free/Scale/Scale All/MIDI/MIDI All）、ROOT、SCALE、FREQUENCY 读数（`modal_freq`，双击输入）。
-3. **BODY（420,318,422,120）**：SHAPE、MATERIAL（显示文本已有 “A / B 0.37” 形式）、DECAY、BRIGHT、STRUCT（`modal_stretch`），以及标题条上的 FREEZE 开关。
-4. **RESONANCE / POSITION（y 450）**：Spread、Inharm、Tension；Excite、Listen、Odd/even、Modes、Dec env。
-5. **INPUT / MIDI EXCITER（y 576）**：
-   - INPUT：Drive、TYPE 下拉（`modal_excFiltMode`）、Cutoff、Shelf，加滤波器响应小屏。Cutoff/Shelf 的禁用规则来自模型。
-   - MIDI EXCITER：Exciter、Pitch 开关，Hammer、Hardness、Vel→Bright，加锤击力曲线小屏 F = K·x^1.3。启用规则来自模型。
-6. **旧子模式**（`modal_subMode` 为 1 Strings 或 2 Grid，只会出现在读回的旧工程里）：显示 LEGACY 徽章，并按 `EditorModel` 的可见性显示对应控件（Pipe、Strike Y 等）。可见集合与 `adaptiveLayoutContract` 的断言保持一致，最简单的做法是直接读 `ControlModel::isVisible()`。
-7. **测试**：
-   - 在 `tools/visage_kit_test` 中照 `resochordPage()` 补 `modalPage()`：激励点/拾音点拖动、TYPE 选项、禁用控件不响应、Resochord 页下 Modal 控件不响应。
-   - 在快照工具里补 Modal 页的静态绑定（`VisageView.cpp` 的 `put(...)` 列表）。
-8. **短标签**：在 `VisageHostComponent` 的 `shortLabels` 中补齐（如 `modal_stretch` → STRUCT，`modal_velBright` → VEL→BR）。
+Windows Release 验证通过：默认 JUCE 9/9 CTest、Visage 11/11 CTest、14 张离屏快照，以及开启 Visage 的构建版 VST3 pluginval 严格等级 10（含 Editor、Editor Automation 和 Open editor whilst processing）。完整的宿主与 DPI 验收仍在 P6。
 
-## 6. 再下一步：P6（收尾）
+## 6. 下一步：P6（收尾）
 
 - **Visage 成为默认渲染器**：保留 JUCE 回退，在 GPU 窗口创建失败时自动使用。
-- **把 `EditorModel` 的布局换成 v3 坐标**，删除 `ParameterControl` / `EnginePage` / `ResonatorLookAndFeel`。
+- **清理旧视图依赖**：在保留 JUCE 回退的前提下，迁移 Visage 测试对旧布局坐标的依赖。
 - **迁移 UI 合同测试**：
   - 54 张截图改由 Visage 离屏渲染生成（`VisageView::saveSnapshotPng` 的路径），文件名和 `captures.json` 不变。
   - 原生 EDIT 测试改为挂在 Visage 宿主上。
   - 修掉偶发失败：`resonator_ui_contract` 里 “unrelated filter automation preserves active numeric edit” 依赖前台焦点（P4 曾失败一次，重跑通过），改为不依赖焦点的断言。
 - **无障碍**：在编辑器上提供 `AccessibilityHandler`，把模型控件作为虚拟子节点暴露。
 - **宿主 × DPI 矩阵**：Reaper、Live、Bitwig、Cubase × 100/125/150/200% × UI 缩放 75–150%；开关编辑器 20 次；同时开两个实例；pluginval 等级 10 并开启 GUI 测试。重点关注 `HWNDComponent` 与 `setTransform` 的配合、DPI 不感知的宿主、`WH_GETMESSAGE` 钩子与宿主快捷键。
-- **人工点检**：旋钮拖动与 Shift 精细、双击恢复默认、双击数值打开原生 EDIT、预设箭头与菜单、Load/Save、LED 与电平条、拾音点把手、选弦。目前这些只有无窗口测试覆盖，还没有在真实窗口里用鼠标验证。
+- **人工点检**：旋钮拖动与 Shift 精细、双击恢复默认、双击数值打开原生 EDIT、预设箭头与菜单、Load/Save、LED 与电平条、拾音点把手、选弦。完整的跨宿主手工验证仍属 P6。
 
 ## 7. 已知问题与待负责人决定
 
