@@ -20,10 +20,10 @@ StaticBinding& KitBoard::binding(std::string label, float value, std::string tex
 KitBoard::KitBoard(KitContext& ctx) : ctx_(ctx)
 {
     const auto reso = &Theme::reso, modal = &Theme::modal, master = &Theme::master;
-    add<Module>(DesignRect { 30, 79, 1020, 200 }, "Parameter controls", reso, Glyph::Bars);
-    add<Knob>(DesignRect { 30, 120, 153, 46 }, binding("Feedback", 0.62f, "62 %"), reso);
-    auto& zero = binding("Output", 0.54f, "−4.6 dB").withRange(-24, 12);
-    add<Knob>(DesignRect { 200, 120, 150, 46 }, zero, master);
+    add<Module>(DesignRect { 30, 79, 1020, 200 }, "Parameter controls", reso, Glyph::Tone);
+    add<Knob>(DesignRect { 30, 120, 153, 70 }, binding("Damping", 0.756f, "8.00 kHz"), reso);
+    auto& zero = binding("Output", 0.54f, "-4.6 dB").withRange(-24, 12);
+    add<Knob>(DesignRect { 200, 120, 150, 70 }, zero, master);
     add<Knob>(DesignRect { 369, 120, 193, 48 }, binding("Shape", 0.16f, "Beam → Membrane"), modal, ControlFace::Morph, 8);
     add<Knob>(DesignRect { 583, 120, 162, 48 }, binding("Listen", 0.41f, "0.41"), modal, ControlFace::Position);
     add<Knob>(DesignRect { 769, 120, 143, 48 }, binding("Modes", 0.71f, "24"), modal, ControlFace::Steps, 29);
@@ -34,13 +34,18 @@ KitBoard::KitBoard(KitContext& ctx) : ctx_(ctx)
     add<Dropdown>(DesignRect { 505, 207, 150, 28 }, binding("Chord", 0).withChoices({ "Major", "Lydian 13th" }, 1), reso);
     add<Knob>(DesignRect { 695, 201, 210, 38 }, binding("Blend", 0.62f), master, ControlFace::BlendTrack);
 
-    add<Module>(DesignRect { 30, 310, 1040, 220 }, "Interaction states", master, Glyph::Dot);
-    auto& hover = add<Knob>(DesignRect { 30, 357, 153, 46 }, binding("Hover", 0.62f, "62 %"), reso);
-    hover.setForcedState(true, false);
-    auto& drag = add<Knob>(DesignRect { 200, 357, 153, 46 }, binding("Drag", 0.77f, "77 %"), reso);
-    drag.setForcedState(false, true);
-    add<Knob>(DesignRect { 369, 357, 153, 46 }, binding("Invalid", 0.62f, "62 %").withInputError(), reso);
-    add<Knob>(DesignRect { 538, 357, 153, 46 }, binding("Disabled", 0.62f, "62 %").disabled(), reso);
+    add<Module>(DesignRect { 30, 310, 1040, 220 }, "Interaction states", master, Glyph::Position);
+    auto& hover = add<Knob>(DesignRect { 30, 357, 153, 70 }, binding("Hover", 0.62f, "62 %"), reso);
+    hover.setPreviewState(true, false, false);
+    auto& drag = add<Knob>(DesignRect { 200, 357, 153, 70 }, binding("Active", 0.77f, "77 %"), reso);
+    drag.setPreviewState(false, true, false);
+    add<Knob>(DesignRect { 369, 357, 153, 70 }, binding("Invalid", 0.62f, "62 %").withInputError(), reso);
+    add<Knob>(DesignRect { 538, 357, 153, 70 }, binding("Disabled", 0.62f, "62 %").disabled(), reso);
+    auto& focus = add<Knob>(DesignRect { 30, 459, 153, 70 }, binding("Focus / zero", 2.0f / 3.0f, "0.0 dB").withRange(-24, 12), master);
+    focus.setPreviewState(false, false, true);
+    add<Knob>(DesignRect { 200, 459, 153, 70 }, binding("Positive", 0.91f, "+8.8 dB").withRange(-24, 12), master);
+    add<Knob>(DesignRect { 369, 459, 153, 70 }, binding("Minimum", 0.0f, "0.00"), modal);
+    add<Knob>(DesignRect { 538, 459, 153, 70 }, binding("Maximum", 1.0f, "1.00"), modal);
     add<Knob>(DesignRect { 767, 349, 257, 257 }, binding("Blend", 0.62f), master, ControlFace::BlendRing);
 }
 

@@ -38,6 +38,7 @@ public:
     void refresh();                                 // message thread, editor timer (15 Hz)
     void presetFileLoaded(const juce::File&);       // after a Load/Save through the file chooser
     void* visageNativeHandle() const noexcept;
+    bool saveVisageScreenshot(const juce::File& destination);
     NativeValueEditor& valueEditor() noexcept { return edit_; }
     const PresetLibrary& presets() const noexcept { return library_; }
     bool stepPreset(int delta);

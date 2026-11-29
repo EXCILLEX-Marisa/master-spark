@@ -1,13 +1,13 @@
 #include "ResonatorLookAndFeel.h"
 #include "BinaryData.h"
+#include "ui/visage_shell/kit/Theme.h"
 
 ResonatorPalette ResonatorPalette::forSkin(int skin)
 {
-    if (skin == 1)
-        return {juce::Colour(0xffe9e7e1), juce::Colour(0xfff7f5ef), juce::Colour(0xffe2e4dc), juce::Colour(0xffb3bcb4),
-                juce::Colour(0xff26312e), juce::Colour(0xff53635b), juce::Colour(0xff286e60), juce::Colour(0xff70558f), juce::Colour(0xffa33c32)};
-    return {juce::Colour(0xff171d20), juce::Colour(0xff20282c), juce::Colour(0xff2a3439), juce::Colour(0xff414f56),
-            juce::Colour(0xffecf1f2), juce::Colour(0xffb0bfc5), juce::Colour(0xff8ed8ca), juce::Colour(0xffcab9eb), juce::Colour(0xfff0a39a)};
+    const auto& colours = ms::ui::kit::themeFor(skin);
+    return { juce::Colour(colours.bg), juce::Colour(colours.surface), juce::Colour(colours.surface2),
+             juce::Colour(colours.line), juce::Colour(colours.ink), juce::Colour(colours.ink2),
+             juce::Colour(colours.reso), juce::Colour(colours.modal), juce::Colour(colours.warning) };
 }
 
 ResonatorLookAndFeel::ResonatorLookAndFeel()

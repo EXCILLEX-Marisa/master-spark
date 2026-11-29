@@ -113,6 +113,12 @@ void VisageHostComponent::setRenderingRequested(bool requested)
 bool VisageHostComponent::isRendering() const noexcept { return view_ != nullptr && view_->isAttached(); }
 void* VisageHostComponent::visageNativeHandle() const noexcept { return view_ ? view_->nativeHandle() : nullptr; }
 
+bool VisageHostComponent::saveVisageScreenshot(const juce::File& destination)
+{
+    refresh();
+    return view_ && view_->saveAttachedScreenshot(destination.getFullPathName().toStdString()) && destination.existsAsFile();
+}
+
 void VisageHostComponent::parentHierarchyChanged() { updateAttachment(); }
 void VisageHostComponent::visibilityChanged() { updateAttachment(); }
 

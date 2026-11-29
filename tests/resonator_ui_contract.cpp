@@ -1,4 +1,5 @@
 #include "DualResonatorEditor.h"
+#include "ui/visage_shell/kit/Theme.h"
 #include <iostream>
 #include <set>
 #include <stdexcept>
@@ -303,7 +304,7 @@ static void kitBindingContract()
             "output's signed arc uses the APVTS zero position");
 }
 #if JUCE_WINDOWS
-static void visageHostSmoke()
+static void visageHostSmoke(const juce::File& captures)
 {
     auto checkHost = [](DualResonatorEditor& editor)
     {
@@ -329,8 +330,37 @@ static void visageHostSmoke()
     secondHost.setVisible(true);
     checkHost(editor);
     checkHost(other);
+    if (captures != juce::File{})
+    {
+        require(captures.createDirectory().wasOk(), "create native Visage capture directory");
+        auto* host = dynamic_cast<VisageHostComponent*>(editor.findChildWithID("visageHost"));
+        for (int skin : { 0, 1 })
+            for (const auto page : { ms::ui::Page::Master, ms::ui::Page::Resochord, ms::ui::Page::Modal })
+            {
+                editor.setSkin(skin);
+                if (page == ms::ui::Page::Master) editor.showMasterPage();
+                else editor.showEnginePage(page == ms::ui::Page::Modal);
+                const auto pageName = page == ms::ui::Page::Master ? "master" : page == ms::ui::Page::Resochord ? "reso" : "modal";
+                const auto name = juce::String(skin == 0 ? "carbon_" : "limestone_") + pageName + "_init.png";
+                const auto path = captures.getChildFile(name);
+                require(host->saveVisageScreenshot(path), "capture attached Visage editor");
+                const auto image = juce::ImageFileFormat::loadFrom(path);
+                require(image.isValid(), "capture is a readable PNG");
+                const auto background = image.getPixelAt(6, 6);
+                const auto expected = juce::Colour(ms::ui::kit::themeFor(skin).bg);
+                require(std::abs(int(background.getRed()) - int(expected.getRed())) <= 1
+                        && std::abs(int(background.getGreen()) - int(expected.getGreen())) <= 1
+                        && std::abs(int(background.getBlue()) - int(expected.getBlue())) <= 1,
+                        "each Visage page renders the selected theme background");
+                bool containsContent = false;
+                for (int x = 20; x < image.getWidth(); x += 13)
+                    for (int y = 20; y < image.getHeight(); y += 11)
+                        containsContent |= image.getPixelAt(x, y) != background;
+                require(containsContent, "capture contains rendered Visage pixels");
+            }
+    }
     int previous = 0;
-    for (const auto scale : { 0.75f, 1.0f, 1.5f })
+    for (const auto scale : { 0.75f, 1.0f, 1.25f, 1.5f })
     {
         firstHost.setSize(static_cast<int>(1080 * scale), static_cast<int>(720 * scale));
         editor.setScaleFactor(scale);
@@ -351,7 +381,7 @@ static void visageHostSmoke()
     }
     firstHost.removeFromDesktop();
     secondHost.removeFromDesktop();
-    std::cout << "PASS: default Visage attachment, two live instances, 20 close/reopen cycles, 75/100/150% host scale, JUCE fallback\n";
+    std::cout << "PASS: default Visage attachment, two live instances, 20 close/reopen cycles, 75/100/125/150% host scale, JUCE fallback\n";
 }
 #endif
 
@@ -365,6 +395,13 @@ static void stateContract()
     first.getPresetInformation(before);
     const auto secondColors = secondEditor.palette();
     firstEditor.setSkin(1);
+    const auto& limestone = ms::ui::kit::kLimestone;
+    require(firstEditor.palette().canvas.getARGB() == limestone.bg
+            && firstEditor.palette().panel.getARGB() == limestone.surface
+            && firstEditor.palette().text.getARGB() == limestone.ink
+            && firstEditor.palette().modal.getARGB() == limestone.modal
+            && secondColors.canvas.getARGB() == ms::ui::kit::kCarbon.bg,
+            "JUCE and Visage share Carbon and Limestone palette roles");
     firstEditor.showMasterPage();
     firstEditor.setSize(1500, 1000);
     require(firstEditor.getWidth() == 1080 && firstEditor.getHeight() == 720 && !firstEditor.isResizable(), "fixed editor rejects host resize");
@@ -682,9 +719,9 @@ int main(int argc, char** argv)
     {
         juce::ScopedJuceInitialiser_GUI gui;
 #if MS_ENABLE_VISAGE && JUCE_WINDOWS
-        if (argc == 2 && std::string_view(argv[1]) == "--visage-host-smoke")
+        if (argc >= 2 && std::string_view(argv[1]) == "--visage-host-smoke")
         {
-            visageHostSmoke();
+            visageHostSmoke(argc > 2 ? juce::File(juce::String::fromUTF8(argv[2])) : juce::File{});
             return 0;
         }
 #endif

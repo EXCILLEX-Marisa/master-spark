@@ -44,6 +44,7 @@ class StaticBinding final : public Binding
 public:
     StaticBinding(std::string label, float value, std::string text = {}) : label_(std::move(label)), value_(value), text_(std::move(text)) {}
     StaticBinding& withChoices(std::vector<std::string> items, int index) { choices_ = std::move(items); index_ = index; return *this; }
+    StaticBinding& withPlainValue(float plain) { plain_ = plain; return *this; }
     StaticBinding& withSecondary(std::string s) { secondary_ = std::move(s); return *this; }
     StaticBinding& disabled() { enabled_ = false; return *this; }
     StaticBinding& setVisible(bool visible) { visible_ = visible; return *this; }
@@ -51,7 +52,7 @@ public:
     StaticBinding& withInputError() { error_ = true; return *this; }
 
     float normalised() const override { return value_; }
-    float plainValue() const override { return index_ < 0 ? low_ + (high_ - low_) * value_ : static_cast<float>(index_); }
+    float plainValue() const override { return index_ < 0 ? plain_.value_or(low_ + (high_ - low_) * value_) : static_cast<float>(index_); }
     std::optional<float> zeroPosition() const override
     {
         if (low_ < 0 && high_ > 0) return -low_ / (high_ - low_);
@@ -79,6 +80,7 @@ private:
     std::string label_;
     float value_, low_ = 0.0f, high_ = 1.0f;
     std::string text_, secondary_;
+    std::optional<float> plain_;
     std::vector<std::string> choices_;
     int index_ = -1;
     bool enabled_ = true, visible_ = true, error_ = false;

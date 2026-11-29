@@ -29,7 +29,7 @@ int main(int argc, char** argv)
         failures += ok ? 0 : 1;
     };
 
-    // Shell: both skins, both pages, 1x and 2x, with a factory preset list and live telemetry.
+    // All three pages and both skins at each supported editor scale, plus 2x exports.
     ms::ui::ShellInfo info;
     info.version = "0.6.24";
     info.presets = { { "Bowed Resonance", "STRINGS", "", true }, { "Glass Halo", "HYBRID", "Glass-like shimmer", true },
@@ -55,7 +55,7 @@ int main(int argc, char** argv)
     using ms::ui::Page;
     for (int skin = 0; skin < 2; ++skin)
         for (const auto page : { Page::Master, Page::Resochord, Page::Modal })
-            for (float scale : { 1.0f, 2.0f })
+            for (float scale : { 0.75f, 1.0f, 1.25f, 1.5f, 2.0f })
             {
                 info.skin = skin;
                 info.page = page;
@@ -70,15 +70,17 @@ int main(int argc, char** argv)
 
     info.page = Page::Master;
     for (int skin = 0; skin < 2; ++skin)
-    {
-        info.skin = skin;
-        const std::string name = skin == 0 ? "carbon_master_sustain_100.png" : "limestone_master_sustain_100.png";
-        int width = 0, height = 0;
-        const bool ok = ms::ui::VisageView::saveSnapshotPng(info, live, fonts, 1.0f, (out / name).string(),
-                                                          &width, &height, ms::ui::SnapshotExciter::Sustain)
-            && width == 1080 && height == 720;
-        report(ok, name, width, height);
-    }
+        for (const auto example : { ms::ui::SnapshotExciter::Strike, ms::ui::SnapshotExciter::Sustain })
+        {
+            info.skin = skin;
+            const auto name = std::string(skin == 0 ? "carbon" : "limestone")
+                            + (example == ms::ui::SnapshotExciter::Strike ? "_master_strike_100.png" : "_master_sustain_100.png");
+            int width = 0, height = 0;
+            const bool ok = ms::ui::VisageView::saveSnapshotPng(info, live, fonts, 1.0f, (out / name).string(),
+                                                              &width, &height, example)
+                && width == 1080 && height == 720;
+            report(ok, name, width, height);
+        }
 
     // Restored legacy projects use the same Modal tab with branch-specific controls.
     info.page = Page::Modal;

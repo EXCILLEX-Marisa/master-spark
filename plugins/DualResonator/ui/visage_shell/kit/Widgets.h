@@ -26,7 +26,7 @@ protected:
     DesignRect rect_;
 };
 
-enum class ControlFace { Arc, Stack, Morph, Position, Steps, BlendRing, BlendTrack };
+enum class ControlFace { Arc, CompactArc, Morph, Position, Steps, BlendRing, BlendTrack };
 
 // Continuous parameter control with the same drag and typed-entry contract for each face.
 class Knob final : public KitFrame
@@ -41,17 +41,19 @@ public:
     void mouseExit(const visage::MouseEvent&) override;
     void cancelInteraction() override;
     bool isDragging() const noexcept { return dragging_; }
-    void setForcedState(bool hover, bool dragging) { hover_ = hover; dragging_ = dragging; }   // kit board states
+    void setPreviewState(bool hover, bool active, bool focus) { hover_ = hover; previewActive_ = active; previewFocus_ = focus; }   // kit board states
     bool keyPress(const visage::KeyEvent&) override;
     void focusChanged(bool focused, bool) override;
 private:
+    float arcRadius() const noexcept;
+    float arcY() const noexcept;
     float cx() const noexcept { return rect_.w * 0.5f; }
     DesignRect valueBox() const;
     Token accent_;
     ControlFace face_;
     int stations_ = 0;
     Binding& binding_;
-    bool hover_ = false, dragging_ = false;
+    bool hover_ = false, dragging_ = false, previewActive_ = false, previewFocus_ = false;
     float startX_ = 0, startY_ = 0, startValue_ = 0;
 };
 
@@ -62,6 +64,8 @@ public:
     void draw(visage::Canvas&) override;
     void mouseDown(const visage::MouseEvent&) override;
     void mouseEnter(const visage::MouseEvent&) override;
+    bool keyPress(const visage::KeyEvent&) override;
+    void focusChanged(bool, bool) override { redraw(); }
 private:
     Binding& binding_;
     Token accent_;
@@ -75,8 +79,11 @@ public:
     void draw(visage::Canvas&) override;
     void mouseDown(const visage::MouseEvent&) override;
     void mouseEnter(const visage::MouseEvent&) override;
+    bool keyPress(const visage::KeyEvent&) override;
+    void focusChanged(bool, bool) override { redraw(); }
     static constexpr float kLabelSpace = 14.0f;
 private:
+    void openMenu();
     Binding& binding_;
     Token accent_;
 };
@@ -88,7 +95,10 @@ public:
     void draw(visage::Canvas&) override;
     void mouseDown(const visage::MouseEvent&) override;
     void mouseEnter(const visage::MouseEvent&) override;
+    bool keyPress(const visage::KeyEvent&) override;
+    void focusChanged(bool, bool) override { redraw(); }
 private:
+    void flip();
     Binding& binding_;
     Token accent_;
 };

@@ -19,8 +19,8 @@ namespace
 constexpr auto modalPage = Page::Modal;
 constexpr auto accent = &Theme::modal;
 constexpr float pi = std::numbers::pi_v<float>;
-constexpr DesignRect spectrumBounds { 20, 64, 710, 246 };
-constexpr DesignRect bodyBounds { 750, 64, 310, 246 };
+constexpr DesignRect spectrumBounds { 20, 64, 714, 237 };
+constexpr DesignRect bodyBounds { 750, 64, 311, 237 };
 
 float value(const ShellRoot& root, const char* id, float fallback)
 {
@@ -70,7 +70,8 @@ float sampleRate(const ShellRoot& root)
 void drawModes(Painter& p, const ShellRoot& root)
 {
     const auto& t = p.theme();
-    p.text("Modal spectrum", 0, 14, 14, t.ink, Align::Left, true);
+    p.glyph(Glyph::Modes, 1, 9, t.modal);
+    p.text("Modal spectrum", 23, 14, 13, t.ink, Align::Left, true);
     if (const int model = root.info().modalModel; model != 0)
     {
         p.colour(withAlpha(t.modal, 0.22f));
@@ -96,7 +97,7 @@ void drawModes(Painter& p, const ShellRoot& root)
     const std::string description = std::to_string(modes) + "   " + (shapeBinding ? shapeBinding->valueText() : "")
         + "   " + (materialBinding ? materialBinding->valueText() : "") + "   " + fixed(f0, 1) + " Hz";
     p.text(description, 710, 14, 10, t.ink2, Align::Right);
-    p.text("Hz / parameter preview", 710, 237, 10, t.ink2, Align::Right);
+    p.text("Hz / parameter preview", 710, 229, 10, t.ink2, Align::Right);
 
     const float spread = value(root, "modal_spread", 1), inh = value(root, "modal_inharm", 0);
     const float structure = value(root, "modal_stretch", 0.25f) * 256.0f;
@@ -186,18 +187,22 @@ void drawBody(Painter& p, float shape, float x, float y, float size)
     const auto& t = p.theme();
     p.colour(t.surface2); p.fill(x, y, size, size);
     p.colour(t.track); p.border(x, y, size, size, 0, 1);
+    const float centerX = x + size * 0.5f, centerY = y + size * 0.5f;
+    p.colour(t.line);
+    p.segment(centerX, y, centerX, y + size, 0.9f, false);
+    p.segment(x, centerY, x + size, centerY, 0.9f, false);
     const float orientation = shape * 0.33f;
     const float c = std::cos(orientation), s = std::sin(orientation);
-    p.colour(t.modal);
-    for (int j = 0; j < 37; ++j)
-        for (int i = 0; i < 37; ++i)
+    for (int j = 0; j < 28; ++j)
+        for (int i = 0; i < 28; ++i)
         {
-            const float u = static_cast<float>(i) / 36 - 0.5f, v = static_cast<float>(j) / 36 - 0.5f;
+            const float u = static_cast<float>(i) / 27 - 0.5f, v = static_cast<float>(j) / 27 - 0.5f;
             const float a = u * c - v * s, b = u * s + v * c;
-            const float pattern = std::cos(pi * (3 + shape * 0.3f) * a) * std::cos(pi * 5 * b)
-                                - std::cos(pi * 5 * a) * std::cos(pi * (3 + shape * 0.3f) * b);
-            if (std::abs(pattern - 0.25f) < 0.065f)
-                p.fill(x + 2 + (size - 6) * (u + 0.5f), y + 2 + (size - 6) * (v + 0.5f), 2.4f, 2.4f);
+            const float pattern = std::abs(std::cos(pi * (3 + shape * 0.3f) * a) * std::cos(pi * 5 * b)
+                                         - std::cos(pi * 5 * a) * std::cos(pi * (3 + shape * 0.3f) * b));
+            const float strength = std::clamp(pattern, 0.0f, 1.0f);
+            p.colour(withAlpha(t.modal, 0.19f + 0.53f * strength));
+            p.circle(centerX + (size - 11) * u, centerY + (size - 11) * v, 0.62f + 0.76f * strength);
         }
 }
 
@@ -211,25 +216,29 @@ public:
     {
         Painter p(canvas, ctx_);
         const auto& t = p.theme();
-        p.colour(t.line); p.fill(0, 6, 1, 232);
-        p.text("Body / Shape", 18, 14, 14, t.ink, Align::Left, true);
+        p.colour(t.line); p.fill(0, 4, 1, 229);
+        p.glyph(Glyph::Body, 18, 9, t.modal);
+        p.text("Body / Shape", 41, 14, 13, t.ink, Align::Left, true);
         p.text("Schematic", rect_.w, 14, 10, t.ink2, Align::Right);
-        drawBody(p, value(root_, "modal_shape", 0), 67, 25, 189);
+        drawBody(p, value(root_, "modal_shape", 0), 76, 34, 179);
         if (excite_ != nullptr && excite_->visible())
         {
             const auto pt = handlePoint(*excite_, false);
             p.colour(t.ink); p.circle(pt.x, pt.y, 7.5f);
             p.colour(t.coral); p.circle(pt.x, pt.y, 6);
-            p.text("Excite " + excite_->valueText(), 18, 234, 11, t.ink);
+            p.circle(21, 226, 2.7f);
+            p.text("Excite " + excite_->valueText(), 30, 230, 11, t.ink);
         }
         if (listen_ != nullptr && listen_->visible())
         {
             const auto pt = handlePoint(*listen_, true);
-            p.polyline({ pt.x - 6, pt.y + 4, pt.x, pt.y - 6, pt.x + 6, pt.y + 4, pt.x - 6, pt.y + 4 }, 2, t.ink);
             const float k = p.k();
-            p.colour(t.reso);
-            p.canvas().triangle((pt.x - 5) * k, (pt.y + 3) * k, pt.x * k, (pt.y - 5) * k, (pt.x + 5) * k, (pt.y + 3) * k);
-            p.text("Listen " + listen_->valueText(), rect_.w, 234, 11, t.ink, Align::Right);
+            p.colour(t.bg);
+            p.canvas().triangle((pt.x - 6) * k, (pt.y + 4) * k, pt.x * k, (pt.y - 6) * k, (pt.x + 6) * k, (pt.y + 4) * k);
+            p.polyline({ pt.x - 6, pt.y + 4, pt.x, pt.y - 6, pt.x + 6, pt.y + 4, pt.x - 6, pt.y + 4 }, 1.7f, t.reso);
+            const auto text = "Listen " + listen_->valueText();
+            p.colour(t.reso); p.circle(rect_.w - p.textWidth(text, 11, false) - 10, 226, 2.7f);
+            p.text(text, rect_.w, 230, 11, t.ink, Align::Right);
         }
     }
 
@@ -384,55 +393,59 @@ void addModalPage(ShellRoot& root)
     constexpr auto M = modalPage;
     const auto dial = [&root](const char* id, float x, float y, float w, ControlFace face = ControlFace::Arc, int stations = 0)
     {
-        root.addBound<Knob>(modalPage, id, { x, y, w, 42 }, accent, face, stations);
+        root.addBound<Knob>(modalPage, id, { x, y, w, face == ControlFace::Arc ? 66.0f : 44.0f }, accent, face, stations);
     };
     root.add<Screen>(M, spectrumBounds).content = [&root](Painter& p, float, float) { drawModes(p, root); };
     root.add<BodyView>(M, bodyBounds, root);
     root.add<Screen>(M, DesignRect { 20, 315, 1040, 347 }).content = [](Painter& p, float w, float h)
     {
-        p.colour(p.theme().line); p.fill(409, 0, 1, 119); p.fill(0, 125, w, 1);
-        p.fill(340, 137, 1, h - 141); p.fill(700, 137, 1, h - 141);
+        p.colour(p.theme().line); p.fill(390, 10, 1, 122); p.fill(0, 144, w, 1);
+        p.fill(340, 156, 1, h - 156); p.fill(700, 156, 1, h - 156);
     };
 
-    root.add<Module>(M, DesignRect { 20, 313, 390, 118 }, "Pitch", accent, Glyph::Key);
-    root.addBound<Segmented>(M, "modal_scMode", { 20, 341, 389, 25 }, accent);
-    root.addBound<Dropdown>(M, "modal_scRoot", { 20, 393, 107, 27 }, accent);
-    root.addBound<Dropdown>(M, "modal_scType", { 150, 393, 114, 27 }, accent);
-    dial("modal_freq", 283, 378, 126, ControlFace::Position);
+    root.add<Screen>(M, DesignRect { 18, 312, 1044, 2 }).content = [](Painter& p, float w, float)
+    {
+        p.colour(p.theme().line); p.fill(0, 0, w, 1);
+    };
+    root.add<Module>(M, DesignRect { 20, 317, 390, 118 }, "Pitch", accent, Glyph::Pitch);
+    root.addBound<Segmented>(M, "modal_scMode", { 20, 347, 372, 25 }, accent);
+    root.addBound<Dropdown>(M, "modal_scRoot", { 20, 403, 85, 23 }, accent);
+    root.addBound<Dropdown>(M, "modal_scType", { 123, 403, 120, 23 }, accent);
+    dial("modal_freq", 260, 385, 131, ControlFace::Position);
 
-    root.add<Module>(M, DesignRect { 444, 313, 612, 118 }, "Body", accent, Glyph::Body);
-    dial("modal_shape", 444, 365, 115, ControlFace::Morph, static_cast<int>(ms::modal::shapePresets.size()));
-    dial("modal_mat", 570, 365, 110, ControlFace::Morph, static_cast<int>(ms::modal::materialPresets.size()));
-    dial("modal_decay", 692, 365, 108);
-    dial("modal_bright", 814, 365, 108);
-    dial("modal_stretch", 939, 365, 115);
-    root.addBound<Toggle>(M, "modal_freeze", { 444, 408, 100, 25 }, accent);
-    root.addBound<Knob>(M, "modal_velBright", { 570, 405, 152, 33 }, accent);
+    root.add<Module>(M, DesignRect { 426, 317, 634, 131 }, "Body", accent, Glyph::Body);
+    dial("modal_shape", 426, 359, 121, ControlFace::Morph, static_cast<int>(ms::modal::shapePresets.size()));
+    dial("modal_mat", 568, 359, 121, ControlFace::Morph, static_cast<int>(ms::modal::materialPresets.size()));
+    dial("modal_decay", 697, 359, 108);
+    dial("modal_bright", 816, 359, 108);
+    dial("modal_stretch", 932, 359, 115);
+    root.addBound<Toggle>(M, "modal_freeze", { 426, 407, 120, 25 }, accent);
+    root.addBound<Knob>(M, "modal_velBright", { 568, 405, 121, 42 }, accent, ControlFace::Position);
 
-    root.add<Module>(M, DesignRect { 20, 449, 320, 218 }, "Resonance", accent, Glyph::Bars);
-    root.add<Screen>(M, DesignRect { 30, 480, 302, 70 }).content =
+    root.add<Module>(M, DesignRect { 20, 466, 320, 218 }, "Resonance", accent, Glyph::Modes);
+    root.add<Screen>(M, DesignRect { 20, 491, 320, 61 }).content =
         [&root](Painter& p, float w, float h) { drawPartialRatios(p, root, w, h); };
-    dial("modal_spread", 30, 563, 136);
-    dial("modal_inharm", 188, 563, 136);
-    dial("modal_tension", 30, 614, 136);
-    root.addBound<Toggle>(M, "modal_pipe", { 30, 617, 100, 26 }, accent);
+    dial("modal_spread", 26, 579, 98);
+    dial("modal_inharm", 131, 579, 98);
+    dial("modal_tension", 236, 579, 98);
+    root.addBound<Toggle>(M, "modal_pipe", { 26, 632, 100, 26 }, accent);
 
-    root.add<Module>(M, DesignRect { 382, 449, 314, 218 }, "Position", accent, Glyph::Dot);
-    root.add<Screen>(M, DesignRect { 389, 480, 302, 70 }).content =
+    root.add<Module>(M, DesignRect { 378, 466, 314, 218 }, "Position", accent, Glyph::Position);
+    root.add<Screen>(M, DesignRect { 378, 491, 321, 61 }).content =
         [&root](Painter& p, float w, float h) { drawPositionWeights(p, root, w, h); };
-    dial("modal_excite", 389, 563, 91, ControlFace::Position);
-    dial("modal_listen", 493, 563, 91, ControlFace::Position);
-    dial("modal_stereo", 596, 563, 100);
-    dial("modal_hitY", 596, 563, 100, ControlFace::Position);
-    dial("modal_modes", 389, 614, 91, ControlFace::Steps, 29);
-    dial("modal_decEnv", 493, 614, 93);
+    dial("modal_excite", 378, 563, 92, ControlFace::Position);
+    dial("modal_listen", 490, 563, 92, ControlFace::Position);
+    root.addBound<Knob>(M, "modal_stereo", { 604, 553, 91, 58 }, accent);
+    dial("modal_hitY", 604, 555, 91, ControlFace::Position);
+    dial("modal_modes", 378, 619, 204, ControlFace::Steps, 29);
+    root.addBound<Knob>(M, "modal_decEnv", { 604, 611, 91, 58 }, accent);
 
-    root.add<Module>(M, DesignRect { 742, 449, 316, 218 }, "Input", accent, Glyph::Wave);
-    root.add<Screen>(M, DesignRect { 742, 477, 306, 75 }).content =
+    root.add<Module>(M, DesignRect { 738, 466, 316, 218 }, "Input", accent, Glyph::Filter);
+    root.add<Screen>(M, DesignRect { 738, 491, 317, 67 }).content =
         [&root](Painter& p, float w, float h) { drawFilter(p, root, w, h); };
-    dial("modal_harmonics", 742, 563, 140);
-    root.addBound<Dropdown>(M, "modal_excFiltMode", { 907, 578, 140, 25 }, accent);
-    dial("modal_excFiltCut", 742, 614, 140);
-    dial("modal_excShelfGain", 907, 614, 140);
+    dial("modal_harmonics", 738, 575, 104);
+    root.addBound<Dropdown>(M, "modal_excFiltMode", { 738, 656, 317, 20 }, accent);
+    dial("modal_excFiltCut", 845, 575, 104);
+    dial("modal_excShelfGain", 952, 575, 104);
 }
 }

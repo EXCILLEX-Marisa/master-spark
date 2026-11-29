@@ -384,18 +384,8 @@ void DualResonatorEditor::showSettings()
 {
     juce::PopupMenu menu; menu.setLookAndFeel(&lookAndFeel_);
     menu.addSectionHeader("Appearance / this instance");
-#if MS_ENABLE_VISAGE
-    if (isVisageRendering())
-    {
-        menu.addItem(1, "Carbon", true, skin_ == 0);
-        menu.addItem(2, "Limestone", true, skin_ == 1);
-    }
-    else
-#endif
-    {
-        menu.addItem(1, "Graphite / Sea Glass", true, skin_ == 0);
-        menu.addItem(2, "Neutral / Warm Porcelain", true, skin_ == 1);
-    }
+    menu.addItem(1, "Carbon", true, skin_ == 0);
+    menu.addItem(2, "Limestone", true, skin_ == 1);
     menu.addSeparator();
     menu.addSectionHeader("UI Scale / this instance");
     const float scales[] = { 0.75f, 0.90f, 1.00f, 1.10f, 1.25f, 1.50f };

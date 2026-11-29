@@ -81,7 +81,7 @@ struct ShellCallbacks
     std::function<void(int string)> onSelectString;   // navigation only, never a parameter write
 };
 
-enum class SnapshotExciter { Strike, Sustain };
+enum class SnapshotExciter { Audio, Strike, Sustain };
 
 class VisageView
 {
@@ -98,13 +98,14 @@ public:
     bool isAttached() const noexcept;
     void setPhysicalSize(int physicalWidth, int physicalHeight);
     void* nativeHandle() const noexcept;
+    bool saveAttachedScreenshot(const std::string& path);
 
     void setInfo(const ShellInfo&);
     void setLive(const ShellLive&);    // also repaints value widgets (host automation)
 
     // Offscreen render of the shell with static bindings, kDesign* × scale, PNG.
     static bool saveSnapshotPng(const ShellInfo&, const ShellLive&, const kit::FontSet&, float scale, const std::string& path,
-                                int* width = nullptr, int* height = nullptr, SnapshotExciter example = SnapshotExciter::Strike);
+                                int* width = nullptr, int* height = nullptr, SnapshotExciter example = SnapshotExciter::Audio);
 
 private:
     struct Impl;

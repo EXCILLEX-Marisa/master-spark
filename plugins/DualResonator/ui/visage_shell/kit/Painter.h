@@ -6,6 +6,7 @@
 
 #include <visage/graphics.h>
 
+#include <array>
 #include <functional>
 #include <map>
 #include <string>
@@ -22,6 +23,7 @@ public:
     float k = 1.0f;   // design px -> Visage logical px
     std::function<void(const std::string& title, const std::string& help)> onHover;
     const Theme& theme() const noexcept { return themeFor(skin); }
+    std::array<visage::Palette, 2> popupPalettes;
     const visage::Font& font(float designSize, bool bold);
     void hover(const std::string& title, const std::string& help) const { if (onHover) onHover(title, help); }
 private:
@@ -31,7 +33,10 @@ private:
 };
 
 enum class Align { Left, Centre, Right };
-enum class Glyph { None, Wave, Bars, Morph, Spark, Field, Key, Body, Dot };
+enum class Glyph {
+    None, Blend, Body, Bypass, Excite, Feedback, Filter, Hammer, Harmony, Level, Limiter, Model, Modes,
+    Pitch, Position, Signal, SourceAudio, SourceMidi, SourceMix, Space, Spark, Strings, Sustain, Target, Tone
+};
 
 class Painter
 {
@@ -60,10 +65,13 @@ public:
     void polyline(const std::vector<float>& xy, float t, std::uint32_t argb, bool glow = false);
     void text(const std::string& s, float x, float baseline, float size, std::uint32_t argb, Align = Align::Left, bool bold = false);
     float textWidth(const std::string& s, float size, bool bold);
+    float numberWidth(const std::string& s, float size);
+    void number(const std::string& s, float x, float baseline, float size, std::uint32_t argb, Align = Align::Left);
 
-    void glyph(Glyph, float x, float y, std::uint32_t argb);
+    void glyph(Glyph, float x, float y, std::uint32_t argb, float size = 16.0f);
 
 private:
+    float digitWidth(float size);
     visage::Canvas& c_;
     KitContext& ctx_;
     float k_;

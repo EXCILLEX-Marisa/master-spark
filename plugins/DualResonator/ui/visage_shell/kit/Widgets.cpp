@@ -10,6 +10,42 @@ namespace
 {
 float clamp01(float v) noexcept { return std::clamp(v, 0.0f, 1.0f); }
 
+void drawFocus(Painter& p, float x, float y, float w, float h)
+{
+    p.colour(p.theme().coral);
+    constexpr float dash = 3, gap = 3;
+    for (float i = 0; i < w; i += dash + gap)
+    {
+        p.fill(x + i, y, std::min(dash, w - i), 1);
+        p.fill(x + i, y + h, std::min(dash, w - i), 1);
+    }
+    for (float i = gap; i < h; i += dash + gap)
+    {
+        p.fill(x, y + i, 1, std::min(dash, h - i));
+        p.fill(x + w, y + i, 1, std::min(dash, h - i));
+    }
+}
+
+float fittingSize(Painter& p, const std::string& text, float size, float width, bool bold = false)
+{
+    const auto measured = p.textWidth(text, size, bold);
+    return measured > width && width > 0 ? size * width / measured : size;
+}
+
+float fittingNumberSize(Painter& p, const std::string& value, float size, float width)
+{
+    const float measured = p.numberWidth(value, size);
+    return measured > width && width > 0 ? size * width / measured : size;
+}
+
+int choiceDelta(const visage::KeyEvent& e)
+{
+    const auto key = e.keyCode();
+    if (key == visage::KeyCode::Left || key == visage::KeyCode::Up) return -1;
+    if (key == visage::KeyCode::Right || key == visage::KeyCode::Down) return 1;
+    return 0;
+}
+
 void restoreMenu(visage::Frame* source, Binding& binding)
 {
     visage::PopupMenu menu;
@@ -26,11 +62,24 @@ Knob::Knob(KitContext& ctx, DesignRect bounds, Binding& binding, Token accent, C
     setAcceptsKeystrokes(true);
 }
 
+float Knob::arcRadius() const noexcept
+{
+    return std::min({ 23.5f, (rect_.h - 20) * 0.5f, (rect_.w - 16) * 0.5f });
+}
+
+float Knob::arcY() const noexcept { return arcRadius() + 7.0f; }
+
 DesignRect Knob::valueBox() const
 {
     if (face_ == ControlFace::BlendRing) return { cx() - 66, rect_.h * 0.5f - 21, 132, 40 };
-    if (face_ == ControlFace::Stack) return { 0, rect_.h - 33, rect_.w, 23 };
-    return { 0, 13, rect_.w - (face_ == ControlFace::Arc ? 31.0f : 0.0f), 22 };
+    if (face_ == ControlFace::Morph) return { 0, 28, rect_.w, 17 };
+    if (face_ == ControlFace::Steps) return { rect_.w - 28, 0, 28, 17 };
+    if (face_ == ControlFace::Arc)
+    {
+        const float half = arcRadius() - 4;
+        return { cx() - half, arcY() - 11, 2 * half, 22 };
+    }
+    return { 0, 13, rect_.w - (face_ == ControlFace::CompactArc ? 32.0f : 0.0f), 22 };
 }
 
 void Knob::draw(visage::Canvas& canvas)
@@ -38,10 +87,11 @@ void Knob::draw(visage::Canvas& canvas)
     Painter p(canvas, ctx_);
     const auto& t = p.theme();
     const float w = rect_.w, h = rect_.h, v = clamp01(binding_.normalised());
-    const float alpha = binding_.enabled() ? 1.0f : 0.5f;
-    const auto accent = withAlpha(t.*accent_, alpha);
-    const auto ink = withAlpha(t.ink, alpha);
-    const auto label = withAlpha(t.ink2, alpha);
+    const bool enabled = binding_.enabled();
+    const auto accent = enabled ? t.*accent_ : t.ink3;
+    const auto ink = enabled ? t.ink : t.ink3;
+    const auto label = enabled ? t.ink2 : t.ink3;
+    const bool active = dragging_ || previewActive_;
     const auto face = face_;
     const auto box = valueBox();
     const auto value = binding_.inputError() ? std::string("Invalid") : binding_.valueText();
@@ -51,13 +101,13 @@ void Knob::draw(visage::Canvas& canvas)
         const auto ratio = std::to_string(100 - modal) + " / " + std::to_string(modal);
         if (face == ControlFace::BlendRing)
         {
-            const float cy = h * 0.5f, radius = std::min(w, h) * 0.42f, split = -90 + 360 * (1 - v);
+            const float cy = h * 0.5f, radius = std::min(w, h) * 0.418f, split = -90 + 360 * (1 - v);
             p.colour(t.line); p.ring(cx(), cy, radius + 12, 1);
-            for (int i = 0; i < 48; ++i)
+            for (int i = 0; i < 60; ++i)
             {
-                const float a = static_cast<float>(i) * 6.2831853f / 48;
-                const float outer = radius + (i % 4 == 0 ? 20.0f : 17.0f);
-                p.colour(t.ink2);
+                const float a = static_cast<float>(i) * 6.2831853f / 60;
+                const float outer = radius + (i % 5 == 0 ? 20.0f : 17.0f);
+                p.colour(i % 5 == 0 ? t.ink3 : t.line);
                 p.segment(cx() + (radius + 14) * std::sin(a), cy - (radius + 14) * std::cos(a),
                           cx() + outer * std::sin(a), cy - outer * std::cos(a), 0.8f, false);
             }
@@ -67,7 +117,7 @@ void Knob::draw(visage::Canvas& canvas)
             const float x = cx() + radius * std::sin(a), y = cy - radius * std::cos(a);
             p.colour(t.bg); p.circle(x, y, 6);
             p.colour(t.coral); p.circle(x, y, 4.5f);
-            p.text(binding_.inputError() ? value : ratio, cx(), cy + 3, 32, ink, Align::Centre, true);
+            p.number(binding_.inputError() ? value : ratio, cx(), cy + 6, 32, ink, Align::Centre);
             p.text("R / M", cx(), cy + 24, 12, label, Align::Centre);
         }
         else
@@ -77,48 +127,92 @@ void Knob::draw(visage::Canvas& canvas)
             p.colour(t.reso); p.fill(0, 23, mark, 4);
             p.colour(t.modal); p.fill(mark, 23, span - mark, 4);
             p.colour(t.coral); p.fill(mark - 1, 20, 2, 10);
-            p.text(binding_.inputError() ? value : ratio, w, 29, 12, ink, Align::Right, true);
+            p.number(binding_.inputError() ? value : ratio, w, 29, 12, ink, Align::Right);
         }
     }
     else
     {
-        const bool stack = face == ControlFace::Stack;
-        const auto align = stack ? Align::Centre : Align::Left;
-        const float tx = stack ? cx() : 0.0f;
-        p.text(binding_.label(), tx, stack ? h - 3 : 11, 10, label, align);
-        float size = 16.0f;
-        if (const auto width = p.textWidth(value, size, false); width > box.w && width > 0)
-            size = std::max(9.0f, size * box.w / width);
-        p.text(value, tx, box.y + 15, size, binding_.inputError() ? t.coral : ink, align);
-        if (face == ControlFace::Arc || stack)
+        const bool centre = face == ControlFace::Arc;
+        const bool compact = face == ControlFace::CompactArc;
+        const auto valueInk = binding_.inputError() ? t.warning : ink;
+        const auto name = binding_.label();
+        if (centre || compact)
         {
-            const float radius = stack ? 20.0f : 11.5f;
-            const float x = stack ? cx() : w - radius - 3, y = stack ? 24.0f : h * 0.5f;
+            const float radius = centre ? arcRadius() : 10.5f;
+            const float x = centre ? cx() : w - radius - 5;
+            const float y = centre ? arcY() : h * 0.5f;
+            if (enabled && (hover_ || active))
+            {
+                p.colour(active ? t.surface2 : t.surface);
+                p.circle(x, y, radius - 3);
+            }
             const auto zero = binding_.zeroPosition();
-            const float a = -135 + 270 * v, datum = -135 + 270 * zero.value_or(0);
-            p.colour(withAlpha(t.track, alpha));
-            p.arc(x, y, radius, -135, 135, 1.1f);
+            const float angle = -135 + 270 * v;
+            const float datum = -135 + 270 * zero.value_or(0);
+            p.colour(enabled ? t.track : t.line);
+            p.arc(x, y, radius, -135, 135, 0.9f);
             p.colour(accent);
-            p.arc(x, y, radius, std::min(a, datum), std::max(a, datum), 2.5f);
+            p.arc(x, y, radius, datum, angle, centre ? 2.15f : 1.7f);
+
             const auto tick = [&](float degrees, float inner, float outer)
             {
                 const float rad = degrees * 0.017453293f;
                 p.segment(x + inner * std::sin(rad), y - inner * std::cos(rad),
-                          x + outer * std::sin(rad), y - outer * std::cos(rad), 1, false);
+                          x + outer * std::sin(rad), y - outer * std::cos(rad), 0.8f, false);
             };
-            p.colour(label);
-            tick(-135, radius + 2, radius + 4);
-            tick(135, radius + 2, radius + 4);
-            if (zero) tick(datum, radius - 3, radius + 4);
-            const float rad = a * 0.017453293f;
-            p.colour(accent);
-            p.circle(x + radius * std::sin(rad), y - radius * std::cos(rad), 1.9f);
-            p.colour(ink); p.circle(x, y, 1.2f);
+            if (centre)
+            {
+                for (int i = 0; i < 7; ++i)
+                {
+                    const bool major = i % 3 == 0;
+                    p.colour(major ? t.ink3 : t.line);
+                    tick(-135.0f + 45.0f * static_cast<float>(i), radius + 3, radius + (major ? 6 : 4.5f));
+                }
+            }
+            if (zero)
+            {
+                p.colour(label);
+                tick(datum, radius - 3, radius + 3.5f);
+            }
+            const float rad = angle * 0.017453293f;
+            const float px = x + radius * std::sin(rad);
+            const float py = y - radius * std::cos(rad);
+            p.colour(t.bg); p.circle(px, py, 2.55f);
+            p.colour(accent); p.circle(px, py, 1.95f);
+
+            if (centre)
+            {
+                const float maxWidth = 2 * radius - 9;
+                const auto space = value.find(' ');
+                const float size = fittingNumberSize(p, value, 11.6f, maxWidth);
+                if (size < 9.5f && space != std::string::npos)
+                {
+                    const auto number = value.substr(0, space);
+                    const auto unit = value.substr(space + 1);
+                    p.number(number, x, y, fittingNumberSize(p, number, 11.6f, maxWidth), valueInk, Align::Centre);
+                    p.text(unit, x, y + 9, fittingSize(p, unit, 8, maxWidth), label, Align::Centre);
+                }
+                else p.number(value, x, y + 4, size, valueInk, Align::Centre);
+                p.text(name, x, h - 4, fittingSize(p, name, 10, w - 8), label, Align::Centre);
+            }
+            else
+            {
+                p.text(name, 0, 11, 9.5f, label);
+                p.number(value, 0, 28, fittingNumberSize(p, value, 14, box.w), valueInk);
+            }
         }
         else
         {
-            const float left = 4, span = w - 8, y = h - 7, mark = left + span * v;
-            p.colour(withAlpha(t.track, alpha));
+            const bool steps = face == ControlFace::Steps;
+            const bool morph = face == ControlFace::Morph;
+            const float left = 4, span = w - 8, y = morph ? 7.0f : h - 7, mark = left + span * v;
+            p.text(name, 0, morph ? 26.0f : 11.0f, fittingSize(p, name, 10, w - 4), label);
+            if (steps) p.number(value, w - 1, 12, 13, valueInk, Align::Right);
+            else if (morph)
+                p.text(value, 0, 42, fittingSize(p, value, 13, box.w), valueInk);
+            else
+                p.number(value, 0, 28, fittingNumberSize(p, value, 15, box.w), valueInk);
+            p.colour(enabled ? t.track : t.line);
             p.segment(left, y, left + span, y, 1, false);
             if (face == ControlFace::Morph)
             {
@@ -142,15 +236,24 @@ void Knob::draw(visage::Canvas& canvas)
             }
             else
             {
-                p.colour(accent); p.segment(left, y, mark, y, 2, false);
-                p.colour(t.coral); p.fill(mark - 1, y - 5, 2, 10);
+                const auto zero = binding_.zeroPosition();
+                const float datum = left + span * zero.value_or(0);
+                p.colour(accent); p.segment(datum, y, mark, y, 2, false);
+                if (zero) { p.colour(label); p.fill(datum - 0.5f, y - 3, 1, 6); }
+                p.colour(enabled ? t.coral : t.ink3); p.fill(mark - 0.75f, y - 4.5f, 1.5f, 9);
             }
         }
     }
-    if (binding_.enabled() && (hover_ || dragging_ || hasKeyboardFocus()))
+    if (enabled && (hasKeyboardFocus() || previewFocus_))
     {
-        p.colour(t.coral);
-        p.fill(0, h - 1, w, 1);
+        if (face == ControlFace::Arc)
+        {
+            p.colour(t.coral);
+            for (int degrees = -135; degrees < 135; degrees += 12)
+                p.arc(cx(), arcY(), arcRadius() + 7.0f, static_cast<float>(degrees),
+                      static_cast<float>(degrees + 6), 0.85f);
+        }
+        else drawFocus(p, 1, 1, w - 3, h - 3);
     }
 }
 
@@ -181,6 +284,7 @@ void Knob::mouseDown(const visage::MouseEvent& e)
 void Knob::mouseDrag(const visage::MouseEvent& e)
 {
     if (!dragging_) return;
+    if (!binding_.enabled()) { cancelInteraction(); return; }
     const float travel = e.isShiftDown() ? 2000.0f : 200.0f;   // design px for the full range
     const bool horizontal = face_ == ControlFace::Morph || face_ == ControlFace::Position || face_ == ControlFace::Steps || face_ == ControlFace::BlendTrack;
     const float delta = horizontal ? (designX(e) - startX_) * 200.0f / rect_.w : startY_ - designY(e);
@@ -227,7 +331,7 @@ void Knob::mouseExit(const visage::MouseEvent&) { hover_ = false; redraw(); }
 
 // ---- Segmented ---------------------------------------------------------------------------------
 Segmented::Segmented(KitContext& ctx, DesignRect r, Binding& binding, Token accent)
-    : KitFrame(ctx, r), binding_(binding), accent_(accent) {}
+    : KitFrame(ctx, r), binding_(binding), accent_(accent) { setAcceptsKeystrokes(true); }
 
 void Segmented::draw(visage::Canvas& canvas)
 {
@@ -235,9 +339,9 @@ void Segmented::draw(visage::Canvas& canvas)
     const auto& t = p.theme();
     const auto items = binding_.choices();
     const float w = rect_.w, h = rect_.h;
-    const float alpha = binding_.enabled() ? 1.0f : 0.5f;
-    p.colour(t.surface);
-    p.fill(0, 0, w, h);
+    const bool enabled = binding_.enabled();
+    p.colour(t.surface); p.rounded(0, 0, w, h, 2);
+    p.colour(t.line); p.border(0.5f, 0.5f, w - 1, h - 1, 2);
     if (items.empty()) return;
     const float cw = w / static_cast<float>(items.size());
     const int active = binding_.choiceIndex();
@@ -245,16 +349,23 @@ void Segmented::draw(visage::Canvas& canvas)
     {
         const bool on = static_cast<int>(i) == active;
         const float x = cw * static_cast<float>(i);
-        if (on) { p.colour(withAlpha(t.ink, alpha)); p.fill(x, 0, cw, h); }
-        else { p.colour(t.line); p.fill(x, 2, 1, h - 4); }
-        p.text(items[i], x + cw * 0.5f, h * 0.5f + 4, 10.5f, on ? t.bg : withAlpha(t.ink2, alpha), Align::Centre, on);
+        if (i != 0) { p.colour(t.line); p.fill(x, 5, 1, h - 10); }
+        if (on)
+        {
+            p.colour(t.surface2); p.fill(x + 1, 1, cw - 2, h - 2);
+            p.colour(enabled ? t.*accent_ : t.ink3); p.fill(x + 5, h - 3, cw - 10, 1.6f);
+        }
+        p.text(items[i], x + cw * 0.5f, h * 0.5f + 3.7f, fittingSize(p, items[i], 10.3f, cw - 8, on),
+               enabled ? (on ? t.ink : t.ink2) : t.ink3, Align::Centre, on);
     }
+    if (enabled && hasKeyboardFocus()) drawFocus(p, 2, 2, w - 5, h - 5);
 }
 
 void Segmented::mouseDown(const visage::MouseEvent& e)
 {
     const auto items = binding_.choices();
     if (items.empty() || !binding_.enabled() || !e.isLeftButton()) return;
+    requestKeyboardFocus();
     const int index = std::clamp(static_cast<int>(designX(e) / (rect_.w / static_cast<float>(items.size()))), 0,
                                  static_cast<int>(items.size()) - 1);
     if (index != binding_.choiceIndex()) binding_.selectChoice(index);
@@ -263,58 +374,106 @@ void Segmented::mouseDown(const visage::MouseEvent& e)
 
 void Segmented::mouseEnter(const visage::MouseEvent&) { ctx_.hover(binding_.label(), binding_.help()); }
 
+bool Segmented::keyPress(const visage::KeyEvent& e)
+{
+    const auto delta = choiceDelta(e);
+    const int count = static_cast<int>(binding_.choices().size());
+    if (!delta || !count || !binding_.enabled() || !isVisible()) return false;
+    const int index = std::clamp(binding_.choiceIndex() + delta, 0, count - 1);
+    if (index != binding_.choiceIndex()) binding_.selectChoice(index);
+    redraw();
+    return true;
+}
+
 // ---- Dropdown ----------------------------------------------------------------------------------
 Dropdown::Dropdown(KitContext& ctx, DesignRect box, Binding& binding, Token accent)
-    : KitFrame(ctx, { box.x, box.y - kLabelSpace, box.w, box.h + kLabelSpace }), binding_(binding), accent_(accent) {}
+    : KitFrame(ctx, { box.x, box.y - kLabelSpace, box.w, box.h + kLabelSpace }), binding_(binding), accent_(accent) { setAcceptsKeystrokes(true); }
 
 void Dropdown::draw(visage::Canvas& canvas)
 {
     Painter p(canvas, ctx_);
     const auto& t = p.theme();
     const float y = kLabelSpace, w = rect_.w, h = rect_.h - kLabelSpace;
-    const float alpha = binding_.enabled() ? 1.0f : 0.5f;
-    p.text(binding_.label(), 0, y - 4, 10, withAlpha(t.ink2, alpha));
-    p.colour(t.track); p.fill(0, y + h - 1, w, 1);
+    const bool enabled = binding_.enabled();
+    const auto label = enabled ? t.ink2 : t.ink3;
+    p.text(binding_.label(), 0, y - 4, 10, label);
+    p.colour(enabled ? t.track : t.line); p.fill(0, y + h - 1, w, 1);
     const auto items = binding_.choices();
     const int index = binding_.choiceIndex();
     const std::string value = index >= 0 && index < static_cast<int>(items.size()) ? items[static_cast<size_t>(index)] : binding_.placeholder();
-    p.text(value, 0, y + h * 0.5f + 4, 13, withAlpha(t.ink, alpha));
+    p.text(value, 0, y + h * 0.5f + 4, fittingSize(p, value, 13, w - 20), enabled ? t.ink : t.ink3);
     p.polyline({ w - 15, y + h * 0.5f - 2, w - 10, y + h * 0.5f + 3, w - 5, y + h * 0.5f - 2 },
-               1.2f, withAlpha(t.ink2, alpha));
+               1.2f, label);
+    if (enabled && hasKeyboardFocus()) drawFocus(p, 1, y, w - 3, h - 3);
 }
 
 void Dropdown::mouseDown(const visage::MouseEvent& e)
 {
     if (!binding_.enabled() || !e.isLeftButton()) return;
+    requestKeyboardFocus();
+    openMenu();
+}
+
+bool Dropdown::keyPress(const visage::KeyEvent& e)
+{
+    if (e.keyCode() != visage::KeyCode::Return || !binding_.enabled() || !isVisible()) return false;
+    openMenu();
+    return true;
+}
+
+void Dropdown::openMenu()
+{
     const auto items = binding_.choices();
+    if (items.empty()) return;
     visage::PopupMenu menu;
     const int index = binding_.choiceIndex();
     for (size_t i = 0; i < items.size(); ++i)
         menu.addOption(static_cast<int>(i) + 1, items[i]).select(static_cast<int>(i) == index);
-    menu.onSelection() = [this](int id) { if (isVisible()) { binding_.selectChoice(id - 1); redraw(); } };
+    menu.onSelection() = [this](int id) { if (isVisible() && binding_.enabled()) { binding_.selectChoice(id - 1); redraw(); } };
     menu.show(this, { 0.0f, rect_.h * ctx_.k });
 }
 
 void Dropdown::mouseEnter(const visage::MouseEvent&) { ctx_.hover(binding_.label(), binding_.help()); }
 
 // ---- Toggle ------------------------------------------------------------------------------------
-Toggle::Toggle(KitContext& ctx, DesignRect r, Binding& binding, Token accent) : KitFrame(ctx, r), binding_(binding), accent_(accent) {}
+Toggle::Toggle(KitContext& ctx, DesignRect r, Binding& binding, Token accent) : KitFrame(ctx, r), binding_(binding), accent_(accent) { setAcceptsKeystrokes(true); }
 
 void Toggle::draw(visage::Canvas& canvas)
 {
     Painter p(canvas, ctx_);
     const auto& t = p.theme();
     const bool on = binding_.normalised() >= 0.5f;
-    const float y = (rect_.h - 10) * 0.5f, alpha = binding_.enabled() ? 1.0f : 0.48f;
-    p.colour(withAlpha(on ? t.*accent_ : t.ink2, alpha));
-    if (on) p.fill(0, y, 10, 10);
-    else p.border(0.5f, y + 0.5f, 9, 9, 0, 1);
-    p.text(binding_.label(), 16, y + 9, 10.5f, withAlpha(t.ink, alpha), Align::Left, on);
+    const bool enabled = binding_.enabled();
+    const float y = (rect_.h - 10) * 0.5f;
+    p.colour(enabled ? (on ? t.*accent_ : t.track) : t.ink3);
+    if (on)
+    {
+        p.rounded(0, y, 10, 10, 1.5f);
+        p.polyline({ 2, y + 5, 4, y + 7, 8, y + 3 }, 1.05f, t.bg);
+    }
+    else p.border(0.5f, y + 0.5f, 9, 9, 1, 1);
+    const auto name = binding_.label();
+    p.text(name, 15, y + 9, fittingSize(p, name, 10.3f, rect_.w - 17), enabled ? t.ink2 : t.ink3);
+    if (enabled && hasKeyboardFocus()) drawFocus(p, 0, 1, rect_.w - 2, rect_.h - 3);
 }
 
 void Toggle::mouseDown(const visage::MouseEvent& e)
 {
     if (!binding_.enabled() || !e.isLeftButton()) return;
+    requestKeyboardFocus();
+    flip();
+}
+
+bool Toggle::keyPress(const visage::KeyEvent& e)
+{
+    const auto key = e.keyCode();
+    if ((key != visage::KeyCode::Return && key != visage::KeyCode::Space) || !binding_.enabled() || !isVisible()) return false;
+    flip();
+    return true;
+}
+
+void Toggle::flip()
+{
     const float next = binding_.normalised() >= 0.5f ? 0.0f : 1.0f;
     binding_.begin();
     binding_.set(next);
@@ -336,11 +495,11 @@ void Readout::draw(visage::Canvas& canvas)
     const auto space = text.find(' ');
     const auto number = text.substr(0, space);
     const auto unit = space == std::string::npos ? std::string() : text.substr(space + 1);
-    const float base = rect_.h * 0.5f + size_ * 0.35f;
-    const float alpha = binding_.enabled() ? 1.0f : 0.5f;
-    p.text(number, 0, base, size_, binding_.inputError() ? t.coral : withAlpha(t.ink, alpha));
-    if (!unit.empty()) p.text(unit, 6 + p.textWidth(number, size_, false), base, 10, withAlpha(t.ink2, alpha));
-    p.text(binding_.secondaryText(), rect_.w, base, 10, withAlpha(t.*accent_, alpha), Align::Right);
+    const float base = size_ * 0.88f;
+    const bool enabled = binding_.enabled();
+    p.number(number, 0, base, size_, binding_.inputError() ? t.warning : enabled ? t.ink : t.ink3);
+    if (!unit.empty()) p.text(unit, 6 + p.numberWidth(number, size_), base, 10, enabled ? t.ink2 : t.ink3);
+    p.text(binding_.secondaryText(), 0, base + 17, 11, enabled ? t.*accent_ : t.ink3);
 }
 
 void Readout::mouseDown(const visage::MouseEvent& e)
@@ -381,6 +540,7 @@ void FineSlider::mouseDown(const visage::MouseEvent& e)
 void FineSlider::mouseDrag(const visage::MouseEvent& e)
 {
     if (!dragging_) return;
+    if (!binding_.enabled()) { cancelInteraction(); return; }
     const float value = e.isShiftDown() ? clamp01(startValue_ + (designX(e) - startX_) / (10 * (rect_.w - 12))) : valueAt(e);
     binding_.set(value);
     redraw();
@@ -413,7 +573,7 @@ void Module::draw(visage::Canvas& canvas)
     if (glyph_ != Glyph::None)
     {
         p.glyph(glyph_, 1, 12, accent);
-        titleX = 27;
+        titleX = 23;
     }
     const auto title = titleProvider ? titleProvider() : title_;
     const auto right = rightProvider ? rightProvider() : right_;

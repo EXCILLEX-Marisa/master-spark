@@ -68,13 +68,13 @@ void resochordPage(KitContext& ctx)
     press(26, rowY + 4 * 30);
     check(on5.normalised() == 1.0f && on5.begins == 1 && on5.ends == 1, "page: string 5 LED switches the string on with one gesture pair");
     auto& lv2 = *page["reso_c2Lv"];
-    auto* bar = press(650 + 10, rowY + 30);
+    auto* bar = press(665 + 10, rowY + 30);
     check(bar != nullptr && lv2.begins == 1, "page: level bar press begins a gesture");
-    drag(bar, 650 + 26.5f, rowY + 30);
+    drag(bar, 665 + 27.0f, rowY + 30);
     check(lv2.ends == 1 && std::abs(lv2.normalised() - 0.5f) < 0.01f, "page: level bar drag maps x to level, one pair");
     press(400, rowY + 3 * 30);
     check(selected == 3, "page: clicking a row selects that string (navigation only)");
-    press(654 + 2 * 30 + 5, 337);
+    press(690 + 2 * 62 + 5, 337);
     check(selected == 2, "page: inspector selector picks string 3");
     // Inspector feedback knob follows the selected string and keeps a gesture on one parameter.
     ms::ui::ShellInfo info;
@@ -89,9 +89,9 @@ void resochordPage(KitContext& ctx)
     drag(knob, 800, 360);
     check(fb3.ends == 1 && fb3.sets >= 1 && fb5.begins == 0 && fb5.sets == 0, "page: selection change mid-drag cannot split the gesture");
     auto& pickup = *page["reso_outputPosition"];
-    auto* handle = press(171 + 0.18f * 420, 91);
+    auto* handle = press(170 + 0.18f * 427, 91);
     check(handle != nullptr && pickup.begins == 1, "page: pickup handle grabs");
-    drag(handle, 171 + 0.5f * 420, 91);
+    drag(handle, 170 + 0.5f * 427, 91);
     check(pickup.ends == 1 && std::abs(pickup.normalised() - 0.5f) < 0.02f, "page: pickup handle drag moves the pickup");
     info.page = ms::ui::Page::Modal;
     root.setInfo(info);
@@ -144,13 +144,13 @@ void modalPage(KitContext& ctx)
     drag(pickup, listenX - 33, listenY);
     check(listen.begins == 1 && listen.ends == 1 && std::abs(listen.normalised() - 0.21f) < 0.01f,
           "Modal body: pickup drag is independent and has one begin/end pair");
-    auto* blocked = press(840, 630);
-    drag(blocked, 840, 580);
+    auto* blocked = press(880, 630);
+    drag(blocked, 880, 580);
     check(dynamic_cast<Knob*>(blocked) != nullptr && cutoff.begins == 0 && cutoff.sets == 0, "Modal input: disabled cutoff ignores drags");
-    check(dynamic_cast<Dropdown*>(root.hit(960, 588)) != nullptr && type.choices().size() == 7,
+    check(dynamic_cast<Dropdown*>(root.hit(960, 661)) != nullptr && type.choices().size() == 7,
           "Modal input: all seven filter options have a dropdown on the page");
     press(304, 400, 2);
-    check(frequency.textEdits == 1 && frequency.lastEditRect.y == 391, "Modal pitch: frequency readout requests typed entry");
+    check(frequency.textEdits == 1 && frequency.lastEditRect.y == 398, "Modal pitch: frequency readout requests typed entry");
 
     auto* pickupAgain = press(listenX - 33, listenY);
     info.page = ms::ui::Page::Resochord;
@@ -166,13 +166,13 @@ void modalPage(KitContext& ctx)
     excite.setVisible(false);
     listen.setVisible(false);
     root.setInfo(info);
-    check(root.hit(466, 384) == nullptr && dynamic_cast<Toggle*>(root.hit(52, 626)) != nullptr,
+    check(root.hit(466, 384) == nullptr && dynamic_cast<Toggle*>(root.hit(52, 643)) != nullptr,
           "Modal legacy Strings: pipe replaces unavailable Modal controls");
     info.modalModel = 2;
     pipe.setVisible(false);
     hitY.setVisible(true);
     root.setInfo(info);
-    check(root.hit(52, 626) == nullptr && dynamic_cast<Knob*>(root.hit(607, 585)) != nullptr,
+    check(root.hit(52, 643) == nullptr && dynamic_cast<Knob*>(root.hit(607, 585)) != nullptr,
           "Modal legacy Grid: Strike Y is reachable and Pipe is absent");
 }
 void masterPage(KitContext& ctx)
@@ -211,10 +211,10 @@ void masterPage(KitContext& ctx)
     info.page = requested;
     root.setInfo(info);
     check(root.hit(180, 543) == nullptr && root.hit(272, 695) == nullptr, "Master routes and blend-free footer have no hit target");
-    press(648, 467);
-    press(391, 550);
+    press(648, 460);
+    press(391, 530);
     press(748, 641);
-    press(908, 641);
+    press(924, 641);
     check(source.choiceIndex() == 2 && source.selections == 1 && pitch.sets == 1 && limiter.sets == 1 && bypass.sets == 1,
           "Master toggles send exactly one write to each existing binding");
     auto* ring = press(540, 250);
@@ -235,31 +235,68 @@ int main()
     KitContext ctx(FontSet {});
     ctx.k = 1.0f;
 
+    {
+        KitContext otherContext(FontSet {});
+        ms::ui::ShellRoot root(ctx, {}, {}), other(otherContext, {}, {});
+        ms::ui::ShellInfo info;
+        info.skin = 1;
+        root.setInfo(info);
+        const auto popupUses = [](ms::ui::ShellRoot& shell, const Theme& theme)
+        {
+            visage::Brush background, text;
+            return shell.palette()->color({}, visage::PopupMenu::PopupMenuBackground, background)
+                && shell.palette()->color({}, visage::PopupMenu::PopupMenuText, text)
+                && background.gradient().sample(0).toARGB() == theme.surface
+                && text.gradient().sample(0).toARGB() == theme.ink;
+        };
+        check(popupUses(root, kLimestone) && popupUses(other, kCarbon),
+              "popup backgrounds and text follow the current instance theme");
+        info.skin = 0;
+        root.setInfo(info);
+        check(popupUses(root, kCarbon), "popup colors switch back to Carbon");
+    }
+
     {   // Knob drag: one begin/end pair, 200 design px = full range, Shift = 10x finer.
         StaticBinding b("FEEDBACK", 0.25f, "25 %");
-        Knob knob(ctx, { 100, 100, 112, 44 }, b, &Theme::reso);
-        const float cx = 98, cy = 22;
-        knob.mouseDown(mouse(cx, cy));
-        knob.mouseDrag(mouse(cx, cy - 50));
-        knob.mouseDrag(mouse(cx, cy - 100));
-        knob.mouseUp(mouse(cx, cy - 100));
+        Knob knob(ctx, { 100, 100, 112, 70 }, b, &Theme::reso);
+        const float x = 79, cy = 31;
+        knob.mouseDown(mouse(x, cy));
+        knob.mouseDrag(mouse(x, cy - 50));
+        knob.mouseDrag(mouse(x, cy - 100));
+        knob.mouseUp(mouse(x, cy - 100));
         check(b.begins == 1 && b.ends == 1 && b.sets == 2, "knob drag sends exactly one gesture pair");
         check(std::abs(b.normalised() - 0.75f) < 1e-4f, "knob 100 px drag moves half the range");
-        knob.mouseDown(mouse(cx, cy, 1, true));
-        knob.mouseDrag(mouse(cx, cy + 100, 1, true));
-        knob.mouseUp(mouse(cx, cy + 100));
+        knob.mouseDown(mouse(x, cy, 1, true));
+        knob.mouseDrag(mouse(x, cy + 100, 1, true));
+        knob.mouseUp(mouse(x, cy + 100));
         check(std::abs(b.normalised() - 0.70f) < 1e-4f, "Shift drag is 10x finer");
-        knob.mouseDown(mouse(cx, cy));
-        knob.mouseDrag(mouse(cx, cy - 1000));
-        knob.mouseUp(mouse(cx, cy - 1000));
+        knob.mouseDown(mouse(x, cy));
+        knob.mouseDrag(mouse(x, cy - 1000));
+        knob.mouseUp(mouse(x, cy - 1000));
         check(b.normalised() == 1.0f, "knob value clamps to the range");
         const int begins = b.begins;
-        knob.mouseDown(mouse(cx, cy, 2));
-        check(b.resets == 1 && b.begins == begins && !knob.isDragging(), "double-click on the knob restores default, no drag gesture");
-        knob.mouseDown(mouse(30, cy, 2));
+        knob.mouseDown(mouse(x, cy, 2));
+        check(b.resets == 1 && b.begins == begins && !knob.isDragging(), "double-click on the arc restores default, no drag gesture");
+        knob.mouseDown(mouse(56, cy, 2));
         check(b.textEdits == 1 && b.resets == 1, "double-click on the value requests typed entry");
         check(b.lastEditRect.x >= knob.designRect().x && b.lastEditRect.y > knob.designRect().y
               && b.lastEditRect.x + b.lastEditRect.w <= knob.designRect().x + knob.designRect().w, "typed-entry rect lies inside the knob, in root coordinates");
+    }
+    {   // Keyboard edits use the same gestures and current value box as pointer edits.
+        StaticBinding b("Tilt", 0.5f);
+        Knob knob(ctx, { 50, 50, 112, 70 }, b, &Theme::reso);
+        check(knob.keyPress({ visage::KeyCode::Right, 0, true })
+              && std::abs(b.normalised() - 0.51f) < 1e-4f && b.begins == 1 && b.ends == 1,
+              "arrow key adjusts the arc with one gesture pair");
+        check(knob.keyPress({ visage::KeyCode::Return, 0, true }) && b.textEdits == 1,
+              "Return opens the arc's native value entry");
+        knob.mouseDown(mouse(56, 31));
+        b.disabled();
+        knob.mouseDrag(mouse(56, 10));
+        knob.mouseUp(mouse(56, 10));
+        check(b.begins == 2 && b.sets == 1 && b.ends == 2 && !knob.isDragging()
+              && !knob.keyPress({ visage::KeyCode::Return, 0, true }),
+              "automation disabling the arc ends its drag and blocks writes and typed entry");
     }
     {   // Disabled controls are inert.
         StaticBinding b("OFF", 0.5f);
@@ -279,12 +316,19 @@ int main()
         check(b.choiceIndex() == 2 && b.selections == 1, "segmented click selects the third item");
         seg.mouseDown(mouse(140, 12));
         check(b.selections == 1, "clicking the active segment does not write again");
+        check(seg.keyPress({ visage::KeyCode::Right, 0, true }) && b.choiceIndex() == 3 && b.selections == 2,
+              "arrow key selects the next segment");
+        b.disabled();
+        check(!seg.keyPress({ visage::KeyCode::Left, 0, true }) && b.selections == 2,
+              "disabled segments ignore arrow keys");
     }
     {   // Toggle: one gesture pair per click, flips the value.
         StaticBinding b("Link", 1);
         Toggle toggle(ctx, DesignRect { 0, 0, 90, 20 }, b, &Theme::reso);
         toggle.mouseDown(mouse(10, 10));
         check(b.normalised() == 0.0f && b.begins == 1 && b.ends == 1, "toggle click flips with one gesture pair");
+        check(toggle.keyPress({ visage::KeyCode::Space, 0, true })
+              && b.normalised() == 1.0f && b.begins == 2 && b.ends == 2, "Space flips the toggle with one gesture pair");
     }
     {   // FineSlider: absolute horizontal drag, one pair.
         StaticBinding b("Fine", 0);

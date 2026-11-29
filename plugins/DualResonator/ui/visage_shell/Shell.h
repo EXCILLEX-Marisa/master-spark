@@ -83,7 +83,7 @@ void addResochordPage(ShellRoot&);
 void addModalPage(ShellRoot&);
 void addMasterPage(ShellRoot&);
 void drawFifths(kit::Painter&, const ShellRoot&, float x, float y, float radius, bool indicateSelection);
-void drawPeakBars(kit::Painter&, const ShellRoot&, float x, float y, float width, float segmentHeight, float rowGap);
-std::string peakText(const ShellRoot&);
+void drawPeakBars(kit::Painter&, const ShellRoot&, float x, float y, float width, float segmentHeight, float rowGap, int segments = 20);
+void drawPeakValue(kit::Painter&, const ShellRoot&, float x, float baseline, float size, std::uint32_t colour, kit::Align align);
 std::string midiNoteName(int midi);
 }

@@ -76,6 +76,16 @@ void* VisageView::nativeHandle() const noexcept
     return impl_->window && impl_->window->window() ? impl_->window->window()->nativeHandle() : nullptr;
 }
 
+bool VisageView::saveAttachedScreenshot(const std::string& path)
+{
+    if (!isAttached()) return false;
+    impl_->window->drawWindow();
+    const auto& shot = impl_->window->takeScreenshot();
+    if (shot.width() == 0 || shot.height() == 0) return false;
+    shot.save(path);
+    return true;
+}
+
 void VisageView::setInfo(const ShellInfo& info)
 {
     impl_->info = info;
@@ -108,7 +118,7 @@ bool VisageView::saveSnapshotPng(const ShellInfo& info, const ShellLive& live, c
     put("reso_detuneSens", "DETUNE", 0.32f, "0.32");
     put("reso_combLink", "LINK", 1, "On");
     put("reso_stringLoop", "LOOP", 1, "On");
-    const float hz[] { 261.6f, 329.6f, 392.0f, 493.9f, 587.3f, 740.0f }, lv[] { .86f, .72f, .80f, .55f, .60f, .48f };
+    const float hz[] { 261.6f, 329.6f, 392.0f, 493.9f, 587.3f, 698.5f }, lv[] { .86f, .72f, .80f, .55f, .60f, .48f };
     const char* det[] { "+0.0 ct", "-19.8 ct", "-7.6 ct", "+27.4 ct", "+15.1 ct", "-29.1 ct" };
     for (int s = 0; s < 6; ++s)
     {
@@ -143,7 +153,7 @@ bool VisageView::saveSnapshotPng(const ShellInfo& info, const ShellLive& live, c
     put("modal_shape", "SHAPE", 0.37f / 7, "Plate / Beam 0.37").withRange(0, 7).setVisible(modal);
     put("modal_mat", "MATERIAL", 0, "Metal").withRange(0, 4).setVisible(modal);
     put("modal_freeze", "FREEZE", 0, "Off");
-    put("modal_decay", "DECAY", 1.0f / 10, "1.00 s").withRange(0, 10);
+    put("modal_decay", "DECAY", 0.3148f, "1.00 s").withPlainValue(1.0f);
     put("modal_bright", "BRIGHT", 0.35f, "0.70").withRange(0, 2).setVisible(!grid);
     put("modal_stretch", "STRUCT", 0.25f, "0.25").setVisible(modal);
     put("modal_spread", "SPREAD", 0.50f, "1.00").withRange(0, 2).setVisible(!grid);
@@ -158,17 +168,20 @@ bool VisageView::saveSnapshotPng(const ShellInfo& info, const ShellLive& live, c
     put("modal_decEnv", "DEC ENV", 0.30f, "0.30").setVisible(modal);
     put("modal_harmonics", "DRIVE", 0, "0.00");
     put("modal_excFiltMode", "TYPE", 0).withChoices({ "Off", "LP", "HP", "BP", "Comb", "Formant", "Hi Shelf" }, 3);
-    put("modal_excFiltCut", "CUTOFF", 4900.0f / 14900, "5.0 kHz").withRange(100, 15000);
+    put("modal_excFiltCut", "CUTOFF", 0.7163f, "5.0 kHz").withPlainValue(5000);
     put("modal_excShelfGain", "SHELF", 0, "0 dB").withRange(0, 36).disabled();
-    put("modal_exciter", "Source", 1, "Audio + MIDI").withChoices({ "Audio", "MIDI", "Audio + MIDI" }, 2);
-    put("exciter_target", "Target", 1, "Both").withChoices({ "ModalSynth", "Resochord", "Both" }, 2);
-    const bool sustain = example == SnapshotExciter::Sustain;
+    const bool audio = example == SnapshotExciter::Audio, sustain = example == SnapshotExciter::Sustain;
+    put("modal_exciter", "Source", audio ? 0.0f : 1.0f).withChoices({ "Audio", "MIDI", "Audio + MIDI" }, audio ? 0 : 2);
+    auto& target = put("exciter_target", "Target", audio ? 0.0f : 1.0f);
+    target.withChoices({ "ModalSynth", "Resochord", "Both" }, audio ? 0 : 2);
     const int articulation = sustain ? 1 : 0;
-    put("exciter_articulation", "Articulation", static_cast<float>(articulation)).withChoices({ "Strike", "Sustain" }, articulation);
+    auto& articulationBinding = put("exciter_articulation", "Articulation", static_cast<float>(articulation));
+    articulationBinding.withChoices({ "Strike", "Sustain" }, articulation);
     auto& pulse = put("modal_excPitch", "Pitched Pulse", 0, "Off");
-    auto& hammer = put("modal_hammer", "Hammer", 0.4f, "0.40");
+    auto& hammer = put("modal_hammer", "Hammer", audio ? 0.0f : 0.4f, audio ? "0.00" : "0.40");
     auto& hardness = put("modal_hardness", "Hardness", 0.5f, "0.50");
-    if (sustain) { pulse.disabled(); hammer.disabled(); hardness.disabled(); }
+    if (audio) { target.disabled(); articulationBinding.disabled(); }
+    if (audio || sustain) { pulse.disabled(); hammer.disabled(); hardness.disabled(); }
     put("modal_velBright", "Vel → Bright", 0.20f, "0.20").setVisible(modal);
     output.withRange(-24, 12);
     const auto find = [&page](const std::string& id) -> kit::Binding*
