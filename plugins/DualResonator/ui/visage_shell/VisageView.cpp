@@ -133,6 +133,8 @@ bool VisageView::saveSnapshotPng(const ShellInfo& info, const ShellLive& live, c
         put("reso_det" + n, "Detune", 0.49f, det[s]).withRange(-100, 100);
     }
     put("reso_combMode", "STRING MODEL", 0.2f, "Harmonic / Negative 0.40");
+    put("reso_classicDispersion", "Classic Dispersion", 0.0f);
+    put("reso_modelExtension", "Model extension", 0.0f).withChoices({"Off", "Coupled Strings"}, 0);
     put("reso_strike", "STRIKE", 0.35f, "0.35");
     put("reso_exciteAir", "AIR", 0.2f, "0.20");
     put("reso_bow", "BOW", 0.0f, "0.00");

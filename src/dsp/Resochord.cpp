@@ -153,23 +153,43 @@ float smoothModelAmount(float x) noexcept
 }
 }
 
-void Resochord::setModelPosition(float position) noexcept
+void Resochord::setModelPosition(float position, bool classicDispersion, bool coupledStrings) noexcept
 {
     continuousModel = true;
     modelPosition.setTargetValue(std::isfinite(position) ? std::clamp(position, 0.0f, 2.0f) : 0.0f);
+    classicDispersionMix.setTargetValue(classicDispersion && !coupledStrings ? 1.0f : 0.0f);
+    if (coupledStrings && coupledStringsMix.getTargetValue() == 0.0f && coupledStringsMix.getCurrentValue() == 0.0f)
+        ++coupledGeneration;
+    coupledStringsMix.setTargetValue(coupledStrings ? 1.0f : 0.0f);
 }
 
 void Resochord::skipModelMorph(int samples) noexcept
 {
     modelPosition.skip(samples);
+    classicDispersionMix.skip(samples);
+    coupledStringsMix.skip(samples);
     modelControlPhase = 0;
 }
 
 void Resochord::advanceModelMorph(bool snap) noexcept
 {
     const float position = modelPosition.getNextValue();
-    negativeAmount = smoothModelAmount(1.0f - std::abs(position - 1.0f));
-    dispersionAmount = smoothModelAmount(std::max(0.0f, position - 1.0f));
+    const float classicMix = classicDispersionMix.getNextValue();
+    const float nextCoupledAmount = coupledStringsMix.getNextValue();
+    if (nextCoupledAmount != coupledAmount)
+    {
+        coupledAmount = nextCoupledAmount;
+        bridgeAcross = 0.23f * coupledAmount;
+        bridgeThrough = std::sqrt(1.0f - bridgeAcross * bridgeAcross);
+    }
+    const float uncoupled = 1.0f - coupledAmount;
+    const float originalMix = uncoupled * (1.0f - classicMix);
+    const float originalDispersion = smoothModelAmount(std::max(0.0f, position - 1.0f));
+    // Use the original one-pole allpass with a shallower blend into the
+    // positive feedback loop. Leave its phase shift uncompensated at Classic.
+    constexpr float classicDispersionDepth = 0.35f;
+    negativeAmount = originalMix * smoothModelAmount(1.0f - std::abs(position - 1.0f));
+    dispersionAmount = uncoupled * std::lerp(originalDispersion, classicDispersionDepth, classicMix);
     if (modelControlPhase == 0)
     {
         modelCoefficientsMoving = false;
@@ -187,7 +207,8 @@ void Resochord::advanceModelMorph(bool snap) noexcept
             const float period = getPitchTransitionDelay(comb);
             const float a = std::clamp(0.18f + comb.radiance * 0.45f + feedbackTilt * 0.12f,
                                        0.05f, 0.72f);
-            if (comb.morphPeriod == period && comb.morphDispersion == dispersionAmount
+            if (comb.morphPeriod == period && comb.morphDispersion == originalDispersion
+                && comb.morphClassicMix == classicMix && comb.morphCoupledMix == coupledAmount
                 && comb.morphCoefficient == a)
             {
                 comb.morphDelayStep = 0.0f;
@@ -196,12 +217,14 @@ void Resochord::advanceModelMorph(bool snap) noexcept
             }
 
             comb.morphPeriod = period;
-            comb.morphDispersion = dispersionAmount;
+            comb.morphDispersion = originalDispersion;
+            comb.morphClassicMix = classicMix;
+            comb.morphCoupledMix = coupledAmount;
             comb.morphCoefficient = a;
             comb.morphRotation = std::sqrt(1.0f - a * a);
             comb.morphDelayTarget = 0.0f;
             comb.morphLossTarget = 1.0f;
-            if (dispersionAmount > 0.0f && dispersionAmount < 1.0f)
+            if (originalMix > 0.0f && originalDispersion > 0.0f && originalDispersion < 1.0f)
             {
                 // A(z) = (z^-1 - a)/(1 - a*z^-1). Keep the legacy endpoint's
                 // phase delay and correct the curvature of the intermediate mix.
@@ -211,12 +234,12 @@ void Resochord::advanceModelMorph(bool snap) noexcept
                 const double denominator = 1.0 + a * a - 2.0 * a * c;
                 const double real = ((1.0 + a * a) * c - 2.0 * a) / denominator;
                 const double imag = -(1.0 - a * a) * sine / denominator;
-                const double blendReal = 1.0 + dispersionAmount * (real - 1.0);
-                const double blendImag = dispersionAmount * imag;
-                comb.morphDelayTarget = static_cast<float>(
-                    (dispersionAmount * std::atan2(imag, real) - std::atan2(blendImag, blendReal)) / omega);
+                const double blendReal = 1.0 + originalDispersion * (real - 1.0);
+                const double blendImag = originalDispersion * imag;
+                comb.morphDelayTarget = originalMix * static_cast<float>(
+                    (originalDispersion * std::atan2(imag, real) - std::atan2(blendImag, blendReal)) / omega);
                 const double magnitude = std::hypot(blendReal, blendImag);
-                comb.morphLossTarget = static_cast<float>(1.0 / std::max(0.95, magnitude));
+                comb.morphLossTarget = std::lerp(1.0f, static_cast<float>(1.0 / std::max(0.95, magnitude)), originalMix);
             }
             if (snap)
             {
@@ -245,6 +268,8 @@ void Resochord::prepare(double sampleRate, int maxBlockSize)
     currentSampleRate = sampleRate > 0.0 ? sampleRate : 44100.0;
     currentBlockSize = std::max(1, maxBlockSize);
     modelPosition.reset(currentSampleRate, 0.020);
+    classicDispersionMix.reset(currentSampleRate, 0.020);
+    coupledStringsMix.reset(currentSampleRate, 0.025);
 
     // 20 Hz must remain representable even at 192 kHz.  Allocation happens
     // only here, never from process() or a parameter setter.
@@ -279,6 +304,8 @@ void Resochord::prepare(double sampleRate, int maxBlockSize)
     airShelfG = tptCoefficient(std::min(2457.6f, static_cast<float>(currentSampleRate) * 0.45f));
     sparkleShelfG = tptCoefficient(std::min(6800.0f, static_cast<float>(currentSampleRate) * 0.45f));
     stringDcG = tptCoefficient(std::min(2.0f, static_cast<float>(currentSampleRate) * 0.01f));
+    companionLowpassG = tptCoefficient(std::min(5400.0f, static_cast<float>(currentSampleRate) * 0.35f));
+    companionDampingDelay = 0.5f * (1.0f / companionLowpassG - 1.0f);
     buzzHighpassG = tptCoefficient(std::min(350.0f, static_cast<float>(currentSampleRate) * .2f));
     bowFrictionG = tptCoefficient(std::min(6000.0f, static_cast<float>(currentSampleRate) * .4f));
     strikeHighpassG = tptCoefficient(std::min(400.0f, static_cast<float>(currentSampleRate) * .2f));
@@ -306,6 +333,7 @@ void Resochord::prepare(double sampleRate, int maxBlockSize)
         for (int ch = 0; ch < NUM_CHANNELS; ++ch)
         {
             comb.delayBuffer[ch].assign((size_t) allocatedDelaySamples, 0.0f);
+            comb.companionBuffer[ch].assign(static_cast<std::size_t>(allocatedDelaySamples), 0.0f);
             // The positioned pickup plus the Negative half-period tap can
             // read up to 1.5 periods back. Both use this one pickup history.
             const int pickupCapacity = allocatedDelaySamples
@@ -321,6 +349,9 @@ void Resochord::prepare(double sampleRate, int maxBlockSize)
         comb.outputPosition = comb.targetOutputPosition;
 
         initialisePitchState(comb);
+        comb.companionHistory.fill(0);
+        comb.companionDamping.fill(0.0f);
+        comb.companionGeneration = coupledGeneration;
         if (!comb.feedbackCalibrationValid)
             calibrateLegacyFeedback(comb);
         updateFeedbackGain(comb);
@@ -378,6 +409,8 @@ void Resochord::reset()
         updateStringDelay(comb);
     }
     modelPosition.setCurrentAndTargetValue(modelPosition.getTargetValue());
+    classicDispersionMix.setCurrentAndTargetValue(classicDispersionMix.getTargetValue());
+    coupledStringsMix.setCurrentAndTargetValue(coupledStringsMix.getTargetValue());
     modelControlPhase = 0;
     if (continuousModel)
     {
@@ -1051,6 +1084,42 @@ float Resochord::processCombSample(CombFilter& comb, int combIdx, int channel,
             break;
     }
 
+    const float period = getPitchTransitionDelay(comb);
+    float companionPickup = 0.0f;
+    if (coupledAmount > 0.0f)
+    {
+        if (comb.companionGeneration != coupledGeneration)
+        {
+            comb.companionGeneration = coupledGeneration;
+            comb.companionHistory.fill(0);
+            comb.companionDamping.fill(0.0f);
+        }
+
+        // Tune just under a fifth and repay the damping filter's low-frequency
+        // delay. Read only samples written during this engagement of the model.
+        auto& companion = comb.companionBuffer[channel];
+        auto& history = comb.companionHistory[channel];
+        const int write = comb.writeIndex[channel];
+        const float delay = std::max(2.0f, period * 0.6678f - companionDampingDelay);
+        const int whole = static_cast<int>(delay);
+        const float nearSample = history >= whole ? companion[wrapDelayIndex(write - whole, bufSize)] : 0.0f;
+        const float farSample = history > whole ? companion[wrapDelayIndex(write - whole - 1, bufSize)] : 0.0f;
+        companionPickup = tptLowpass(std::lerp(nearSample, farSample, delay - static_cast<float>(whole)),
+                                     companionLowpassG, comb.companionDamping[channel]);
+
+        // Rotate the two attenuated returns at the bridge. The rotation
+        // transfers energy in both directions without increasing its norm.
+        const float mainReturn = std::isfinite(loopFeedback) ? loopFeedback : 0.0f;
+        const float companionGain = std::min(0.997f, loopGain * (1.35f - 0.35f * loopGain));
+        const float companionReturn = companionGain * companionPickup;
+        const float bridgeExcitation = std::isfinite(inputWithStrike)
+            ? 0.39f * coupledAmount * inputWithStrike : 0.0f;
+        loopFeedback = bridgeThrough * mainReturn - bridgeAcross * companionReturn;
+        companion[write] = std::clamp(bridgeAcross * mainReturn + bridgeThrough * companionReturn + bridgeExcitation,
+                                      -64.0f, 64.0f);
+        history = std::min(history + 1, bufSize);
+    }
+
     // Bound the value stored inside the loop, not only the returned output.
     // Saturating after the delay write allowed hidden state to grow to Inf and
     // then collapse abruptly to zero.  The loop saturator is deliberately a
@@ -1083,7 +1152,6 @@ float Resochord::processCombSample(CombFilter& comb, int combIdx, int channel,
     // D-1 keeps position 1 immediately before the junction: writing exactly
     // D samples behind after that location was read would postpone the event
     // by the full allocation length rather than one acoustic round trip.
-    const float period = getPitchTransitionDelay(comb);
     const float positionSpan = std::max(0.0f, period - 1.0f);
 
     // Write-head excitation deposit (the former Input position control was
@@ -1137,6 +1205,8 @@ float Resochord::processCombSample(CombFilter& comb, int combIdx, int channel,
         const float halfPeriodOutput = readCubicOffset(pickup, pickupWrite, pickupOffset + halfPeriod);
         positionedOutput -= negativeAmount * loopGain * halfPeriodOutput;
     }
+    if (coupledAmount > 0.0f)
+        positionedOutput = std::lerp(positionedOutput, 0.75f * positionedOutput + 1.8f * companionPickup, coupledAmount);
     float buzzColour = 0.0f;
     const float magnitude = std::min(1.0f, std::fabs(stringDelayed) * 4.0f);
     auto& envelope = comb.buzzEnvelope[channel];

@@ -361,6 +361,29 @@ void modeMorphContract()
                     "morph-back after holding Dispersion stays bounded");
             }
         }
+
+        for (const char* extension : {"reso_classicDispersion", "reso_modelExtension"})
+            for (const float mode : {0.0f, 1.0f, 1.5f, 2.0f})
+            {
+                for (int round = 0; round < 30; ++round) renderBlock(mode);
+                float last = block.getSample(0, blockSize - 1);
+                for (const float selected : {1.0f, 0.0f})
+                {
+                    set(processor, extension, selected);
+                    for (int round = 0; round < 30; ++round)
+                    {
+                        renderBlock(mode);
+                        for (int sample = 0; sample < blockSize; ++sample)
+                        {
+                            const float current = block.getSample(0, sample);
+                            require(std::isfinite(current) && std::abs(current) < 4.0f
+                                    && std::abs(current - last) < juce::jmax(0.05f, 60.0f * averageStep),
+                                    "extended model transitions stay bounded and sample-continuous");
+                            last = current;
+                        }
+                    }
+                }
+            }
     }
 }
 void masterLimiterContract()

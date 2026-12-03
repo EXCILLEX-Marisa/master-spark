@@ -39,7 +39,12 @@ juce::String ControlModel::displayText() const
     const double v = value();
     if (id_ == "blend")
         return juce::String(juce::roundToInt((1.0 - v) * 100.0)) + "% R / " + juce::String(juce::roundToInt(v * 100.0)) + "% M";
-    if (id_ == "reso_combMode") return parameter_.getText(parameter_.convertTo0to1(static_cast<float>(v)), 128);
+    if (id_ == "reso_combMode")
+    {
+        if (state_.getRawParameterValue("reso_modelExtension")->load() == 1.0f) return "Coupled Strings";
+        return state_.getRawParameterValue("reso_classicDispersion")->load() > 0.5f
+            ? juce::String("Classic Dispersion") : parameter_.getText(parameter_.convertTo0to1(static_cast<float>(v)), 128);
+    }
     if (id_ == "modal_shape" || id_ == "modal_mat")
     {
         const bool shape = id_ == "modal_shape";
@@ -77,7 +82,9 @@ juce::String ControlModel::tooltip() const
     if (id_ == "reso_outGuard") help = "Stereo-linked master sample-peak limiter after Dry/Wet and Output gain. Ceiling -0.3 dBFS, instant attack, 80 ms release, zero lookahead/latency. Not true-peak protection. Bypass returns the original input.";
     if (id_ == "reso_combLink") help = "Use string 1 feedback and damping for all enabled strings. Each string's Level remains independent and editable, including while Link is on.";
     if (id_ == "reso_bow") help = "Adds smooth bowed sustain while external audio is present. Follows input activity and releases after silence; not a permanent noise generator. Pressure controls friction strength in real time.";
-    if (id_ == "reso_combMode") help = "Continuous model mix: 0 Harmonic, 1 Negative (+12 semitones internally), 2 Dispersion. Independent tails; 20 ms smoothing.";
+    if (id_ == "reso_combMode") help = "Morph between Harmonic, Negative and Dispersion. Classic Dispersion has its own selector.";
+    if (id_ == "reso_classicDispersion") help = "Classic Dispersion adds a mild pitch and overtone offset to the harmonic string loop.";
+    if (id_ == "reso_modelExtension") help = "Coupled Strings adds a second string a fifth above. Its bridge transfers energy between both strings.";
     if (id_ == "modal_modes") help = "Modal mode count. The engine uses an even effective count.";
     static const std::pair<const char*, const char*> explanations[] {
         {"outputDb", "Master output gain in dB, after Dry/Wet and before Limiter. Raising this also drives the master limiter when it is enabled."},
@@ -199,6 +206,13 @@ bool ControlModel::commitText(const juce::String& input)
     }
     inputError_ = false;
     writeWithGesture(parameter_, static_cast<float>(v));
+    if (id_ == "reso_combMode")
+    {
+        if (auto& classic = *state_.getParameter("reso_classicDispersion"); classic.getValue() > 0.5f)
+            writeWithGesture(classic, 0.0f);
+        if (auto& extra = *state_.getParameter("reso_modelExtension"); extra.getValue() > 0.0f)
+            writeWithGesture(extra, 0.0f);
+    }
     return true;
 }
 

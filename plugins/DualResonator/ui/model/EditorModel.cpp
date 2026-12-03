@@ -66,6 +66,8 @@ EditorModel::EditorModel(juce::AudioProcessorValueTreeState& state) : state_(sta
         add(kResochordPage, "reso_tilt", "Tilt", Style::Macro), add(kResochordPage, "reso_combSpread", "Stereo spread", Style::Macro),
         add(kResochordPage, "reso_exciteAir", "Excite Air", Style::Macro), add(kResochordPage, "reso_detuneSens", "String detune"),
         add(kResochordPage, "reso_stringLoop", "String Loop") };
+    add(kResochordPage, "reso_classicDispersion", "Classic Dispersion")->setBounds({ 892, 69, 152, 22 });
+    add(kResochordPage, "reso_modelExtension", "Model extension")->setBounds({ 892, 92, 152, 38 });
     for (const auto& field : Fields {{"reso_softness", "Softness"}, {"reso_outputPosition", "Pickup position"},
          {"reso_buzz", "Buzz"}, {"reso_evenLevel", "Even Level"}, {"reso_shimmer", "Shimmer"},
          {"reso_bow", "Bow"}, {"reso_bowPressure", "Pressure"}})
@@ -222,7 +224,7 @@ void EditorModel::layoutResochord()
     resoPrimary_[9]->setBounds({ 580, 8, 156, 72 });
     resoPrimary_[3]->setBounds({ 750, 8, 128, 32 });
     resoPrimary_[10]->setBounds({ 750, 44, 128, 32 });
-    resoPrimary_[4]->setBounds({ 892, 2, 152, 88 });
+    resoPrimary_[4]->setBounds({ 892, 2, 152, 66 });
     constexpr int mixer = 732, inspectorX = 756, inspector = 288;
     for (size_t string = 0; string < strings_.size(); ++string)
     {

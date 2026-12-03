@@ -485,6 +485,8 @@ void stateContract()
     require(resoScale && modalScale && resoScale->choices[2] == "Chord" && modalScale->choices[2] == "Scale All", "engine scale semantics remain distinct");
     set(p, "blend", 0.37f); set(p, "mix", 0.82f); set(p, "outputDb", -7.2f);
     set(p, "reso_c6On", 1.0f); set(p, "reso_c6Freq", 777.0f);
+    set(p, "reso_combMode", 1.25f); set(p, "reso_classicDispersion", 1.0f);
+    set(p, "reso_modelExtension", 1.0f);
     set(p, "modal_shape", 2.37f); set(p, "modal_mat", 1.65f); set(p, "modal_subMode", 2.0f);
     juce::MemoryBlock saved; p.getStateInformation(saved);
     DualResonatorProcessor restored; restored.setStateInformation(saved.getData(), static_cast<int>(saved.getSize()));
@@ -496,6 +498,8 @@ void stateContract()
     auto legacy = p.apvts.copyState();
     legacy.setProperty("schemaVersion", 1, nullptr);
     legacy.setProperty("dspRevision", 11, nullptr);
+    legacy.removeChild(legacy.getChildWithProperty("id", "reso_classicDispersion"), nullptr);
+    legacy.removeChild(legacy.getChildWithProperty("id", "reso_modelExtension"), nullptr);
     auto model = legacy.getChildWithProperty("id", "modal_subMode");
     require(model.isValid(), "legacy model slot remains serialized");
     const std::array<int, 4> mapped{{0, 1, 1, 2}};
@@ -507,6 +511,10 @@ void stateContract()
         restored.setStateInformation(oldProject.getData(), static_cast<int>(oldProject.getSize()));
         require(restored.apvts.getRawParameterValue("modal_subMode")->load() == static_cast<float>(mapped[i]),
                 "legacy project restores its resonator module");
+        require(restored.apvts.getRawParameterValue("reso_classicDispersion")->load() == 0.0f
+                && restored.apvts.getRawParameterValue("reso_modelExtension")->load() == 0.0f
+                && restored.apvts.getParameter("reso_combMode")->getValue() == 0.625f,
+                "legacy project restores its original normalized Model position without an extension");
     }
     auto wrong = p.apvts.copyState().createXml(); wrong->setTagName("MiawyResochordState");
     juce::MemoryBlock invalid; juce::AudioProcessor::copyXmlToBinary(*wrong, invalid);

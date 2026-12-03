@@ -77,6 +77,12 @@ static void editingContract()
     require(control(editor, "modal_mat").commitText("1.65"), "continuous material entry");
     require(control(editor, "reso_combMode").commitText("0.37"), "continuous Resochord model entry");
     require(control(editor, "reso_combMode").displayText().contains("Harmonic / Negative"), "continuous string model name");
+    set(processor, "reso_classicDispersion", 1.0f);
+    require(control(editor, "reso_combMode").displayText() == "Classic Dispersion", "Classic has a dedicated model readout");
+    set(processor, "reso_modelExtension", 1.0f);
+    require(control(editor, "reso_combMode").displayText() == "Coupled Strings", "Coupled has a dedicated model readout");
+    require(control(editor, "reso_combMode").commitText("0.37"), "typed model position exits extended models");
+    require(control(editor, "reso_combMode").displayText().contains("Harmonic / Negative"), "typed position restores the morph");
     require(control(editor, "reso_c1Lv").style() == Style::Fader, "level is a vertical mixer fader");
     require(control(editor, "reso_c1Fb").style() == Style::Macro, "feedback is an inspector knob");
     juce::MemoryBlock selectionBefore, selectionAfter;
@@ -582,7 +588,7 @@ static void screenshots(const juce::File& directory)
     DualResonatorProcessor processor;
     DualResonatorEditor editor(processor);
     const auto& controls = editor.model().controls();
-    require(controls.size() == 90 && processor.getParameters().size() == 103, "90 editing surfaces, 103 parameter IDs");
+    require(controls.size() == 92 && processor.getParameters().size() == 105, "92 editing surfaces, 105 parameter IDs");
     for (auto* child : editor.getChildren()) require(dynamic_cast<juce::Viewport*>(child) == nullptr, "no scroll viewport");
     for (const auto* hidden : {"routing", "bridge", "bodyGain", "reso_crossFb", "reso_oct", "reso_chordTable", "modal_subMode"})
         for (auto* item : controls) require(item->parameterId() != hidden, "retired control still present");
@@ -710,7 +716,7 @@ static void screenshots(const juce::File& directory)
     }
     require(directory.getChildFile("parameters.json").replaceWithText(juce::JSON::toString(parameters)), "parameter manifest");
     require(directory.getChildFile("captures.json").replaceWithText(juce::JSON::toString(captures)), "capture manifest");
-    std::cout << "PASS: 54 fixed-size snapshots, 90 unique controls reachable, 103 parameter identities\n";
+    std::cout << "PASS: fixed-size snapshots, 92 unique controls reachable, 105 parameter identities\n";
 }
 
 int main(int argc, char** argv)

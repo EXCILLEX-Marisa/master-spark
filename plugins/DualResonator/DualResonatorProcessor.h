@@ -96,6 +96,8 @@ private:
     std::atomic<float>* outputParameter_ = nullptr;
     std::atomic<float>* bypassParameter_ = nullptr;
     std::atomic<float>* modelPositionParameter_ = nullptr;
+    std::atomic<float>* classicDispersionParameter_ = nullptr;
+    std::atomic<float>* modelExtensionParameter_ = nullptr;
     std::atomic<float>* limiterParameter_ = nullptr;
     OutputLimiter limiter_;
     std::atomic<bool> resetRequested_ { false };

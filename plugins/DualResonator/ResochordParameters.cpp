@@ -259,7 +259,9 @@ void DualResonatorProcessor::cacheResochordParameters()
 void DualResonatorProcessor::syncResochordParameters()
 {
     auto& engine = resochord_;
-    engine.setModelPosition(modelPositionParameter_->load(std::memory_order_relaxed));
+    engine.setModelPosition(modelPositionParameter_->load(std::memory_order_relaxed),
+                            classicDispersionParameter_->load(std::memory_order_relaxed) > 0.5f,
+                            modelExtensionParameter_->load(std::memory_order_relaxed) == 1.0f);
     engine.setDryWet(1.0f);
     engine.setExciteAir(resochordValue(exciteAir));
     engine.setStringLoop(resochordValue(stringLoop) > 0.5f);

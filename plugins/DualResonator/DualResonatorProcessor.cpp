@@ -14,6 +14,8 @@ DualResonatorProcessor::DualResonatorProcessor()
     outputParameter_ = apvts.getRawParameterValue("outputDb");
     bypassParameter_ = apvts.getRawParameterValue("bypass");
     modelPositionParameter_ = apvts.getRawParameterValue("reso_combMode");
+    classicDispersionParameter_ = apvts.getRawParameterValue("reso_classicDispersion");
+    modelExtensionParameter_ = apvts.getRawParameterValue("reso_modelExtension");
     limiterParameter_ = apvts.getRawParameterValue("reso_outGuard");
     excitation_.midi = apvts.getRawParameterValue("modal_exciter");
     excitation_.audioWithMidi = apvts.getRawParameterValue("exciter_audio_when_midi");
@@ -47,6 +49,11 @@ juce::AudioProcessorValueTreeState::ParameterLayout DualResonatorProcessor::crea
         juce::ParameterID{"exciter_target", 1}, "Exciter Target", juce::StringArray{"ModalSynth", "Resochord", "Both"}, 0));
     params.push_back(std::make_unique<juce::AudioParameterChoice>(
         juce::ParameterID{"exciter_articulation", 1}, "Exciter Articulation", juce::StringArray{"Strike", "Sustain"}, 0));
+    // Retain the original Model parameter's normalized automation values.
+    params.push_back(std::make_unique<juce::AudioParameterBool>(
+        juce::ParameterID{"reso_classicDispersion", 1}, "Resochord Classic Dispersion", false));
+    params.push_back(std::make_unique<juce::AudioParameterChoice>(
+        juce::ParameterID{"reso_modelExtension", 1}, "Resochord Model Extension", juce::StringArray{"Off", "Coupled Strings"}, 0));
     return {params.begin(), params.end()};
 }
 
@@ -458,7 +465,8 @@ bool DualResonatorProcessor::restoreState(const void* data, int size, bool resto
             for (const char* id : {"reso_exciteAir", "reso_stringLoop", "reso_buzz", "reso_evenLevel",
                  "reso_shimmer", "reso_chordTable", "reso_detuneSens", "reso_outGuard", "reso_bow", "reso_bowPressure",
                  "modal_hammer", "modal_hardness", "modal_hitY", "modal_exciter", "modal_excPitch", "modal_velBright",
-                 "exciter_audio_when_midi", "exciter_target", "exciter_articulation",
+                 "exciter_audio_when_midi", "exciter_target", "exciter_articulation", "reso_classicDispersion",
+                 "reso_modelExtension",
                  "modal_stretch", "modal_stereo", "modal_tension",
                  "routing", "bridge", "bodyGain"})
                 if (!state.getChildWithProperty("id", id).isValid())

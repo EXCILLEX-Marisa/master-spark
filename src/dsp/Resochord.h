@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstdint>
 #include <vector>
 
 /**
@@ -127,7 +128,7 @@ public:
     void setBowPressure(float pressure) noexcept;
     void setDryWet(float mix);
     void setCombMode(CombMode mode) noexcept;
-    void setModelPosition(float position) noexcept;
+    void setModelPosition(float position, bool classicDispersion = false, bool coupledStrings = false) noexcept;
     void skipModelMorph(int samples) noexcept;
     // Negative feedback resonates at half the loop frequency. The new product
     // doubles that frequency after quantisation; legacy DSP clients opt out.
@@ -231,6 +232,10 @@ private:
         // history retains the pre-output-stage signal.  Keeping the two views
         // separate makes position 0 reproduce the legacy output exactly.
         std::array<std::vector<float>, NUM_CHANNELS> pickupBuffer;
+        std::array<std::vector<float>, NUM_CHANNELS> companionBuffer;
+        std::array<int, NUM_CHANNELS> companionHistory {};
+        std::array<float, NUM_CHANNELS> companionDamping {};
+        std::uint64_t companionGeneration = 0;
         std::array<int, NUM_CHANNELS> writeIndex = {0, 0};
         std::array<int, NUM_CHANNELS> pickupWriteIndex {};
         std::array<float, NUM_CHANNELS> lpfState = {0.0f, 0.0f};
@@ -275,6 +280,8 @@ private:
         float cachedDampingFrequency = -1.0f;
         float morphPeriod = 0.0f;
         float morphDispersion = -1.0f;
+        float morphClassicMix = 0.0f;
+        float morphCoupledMix = 0.0f;
         float morphCoefficient = 0.0f;
         float morphRotation = 1.0f;
         float morphDelayAdvance = 0.0f;
@@ -356,6 +363,11 @@ private:
     CombMode combMode = CombMode::Harmonic;
     bool continuousModel = false;
     juce::SmoothedValue<float> modelPosition { 0.0f };
+    juce::SmoothedValue<float> classicDispersionMix { 0.0f };
+    juce::SmoothedValue<float> coupledStringsMix { 0.0f };
+    std::uint64_t coupledGeneration = 0;
+    float coupledAmount = 0.0f, bridgeThrough = 1.0f, bridgeAcross = 0.0f;
+    float companionLowpassG = 0.0f, companionDampingDelay = 0.0f;
     float negativeAmount = 0.0f;
     float dispersionAmount = 0.0f;
     int modelControlPhase = 0;

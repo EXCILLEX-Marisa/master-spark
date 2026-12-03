@@ -84,6 +84,61 @@ private:
     ShellRoot& root_;
 };
 
+class ModelSelection final : public Binding
+{
+public:
+    ModelSelection(Binding& morph, Binding& classic, Binding& extension)
+        : morph_(morph), classic_(classic), extension_(extension) {}
+    float normalised() const override { return morph_.normalised(); }
+    std::string label() const override { return "String model"; }
+    std::string valueText() const override
+    {
+        if (extension_.choiceIndex() == 1) return "Coupled Strings";
+        return classic_.normalised() > 0.5f ? "Classic Dispersion" : morph_.valueText();
+    }
+    std::string help() const override { return "Coupled Strings uses a bridge to exchange energy with a second string a fifth above. The slider morphs the first three models."; }
+    bool enabled() const override { return classic_.enabled(); }
+    bool inputError() const override { return morph_.inputError(); }
+    void begin() override { morph_.begin(); }
+    void set(float value) override { morph_.set(value); selectExtra(-1); }
+    void end() override { morph_.end(); }
+    void reset() override { selectChoice(0); }
+    void requestTextEdit(DesignRect rect) override { morph_.requestTextEdit(rect); }
+    std::vector<std::string> choices() const override { return { "Harmonic", "Negative", "Dispersion", "Classic", "Coupled" }; }
+    int choiceIndex() const override
+    {
+        if (extension_.choiceIndex() == 1) return 4;
+        if (classic_.normalised() > 0.5f) return 3;
+        const float position = morph_.normalised() * 2.0f;
+        const auto nearest = std::lround(position);
+        return std::abs(position - static_cast<float>(nearest)) < 0.005f ? static_cast<int>(nearest) : -1;
+    }
+    void selectChoice(int index) override
+    {
+        if (index < 3)
+        {
+            morph_.begin(); morph_.set(0.5f * static_cast<float>(index)); morph_.end();
+        }
+        selectExtra(index);
+    }
+private:
+    void selectExtra(int model)
+    {
+        if (model == 4 && extension_.choiceIndex() != 1) extension_.selectChoice(1);
+        setClassic(model == 3);
+        if (model != 4 && extension_.choiceIndex() != 0) extension_.selectChoice(0);
+    }
+    void setClassic(bool selected)
+    {
+        const float nextClassic = selected ? 1.0f : 0.0f;
+        if (classic_.normalised() == nextClassic) return;
+        classic_.begin(); classic_.set(nextClassic); classic_.end();
+    }
+    Binding& morph_;
+    Binding& classic_;
+    Binding& extension_;
+};
+
 // ---- strings screen -------------------------------------------------------------------------
 class StringsScreen final : public KitFrame
 {
@@ -444,27 +499,37 @@ void addResochordPage(ShellRoot& root)
     root.add<Module>(R, DesignRect { 558, 467, 240, 198 }, "Tone", accent, Glyph::Tone);
     root.add<Module>(R, DesignRect { 828, 467, 234, 198 }, "Space", accent, Glyph::Space);
 
-    dial("reso_combMode", 23, 568, 230, ControlFace::Morph, 3);
-    addScreen(root, { 22, 491, 236, 72 }).content = [&root](Painter& p, float, float h)
+    auto* morph = root.binding("reso_combMode");
+    auto* classic = root.binding("reso_classicDispersion");
+    auto* extension = root.binding("reso_modelExtension");
+    if (morph && classic && extension)
+    {
+        auto& models = root.own(std::make_unique<ModelSelection>(*morph, *classic, *extension));
+        root.add<Segmented>(R, DesignRect { 22, 550, 236, 28 }, models, accent);
+        root.add<Knob>(R, DesignRect { 23, 590, 230, 47 }, models, accent, ControlFace::Morph, 3);
+    }
+    addScreen(root, { 22, 491, 236, 54 }).content = [&root](Painter& p, float, float h)
     {
         const auto& t = p.theme();
-        const float position = value(root, "reso_combMode");   // 0..1 over Harmonic .. Negative .. Dispersion
-        const std::vector<std::vector<float>> previews { { 1, 2, 3, 4, 5, 6, 7, 8 }, { 1, 3, 5, 7 }, { 1, 2.3f, 3.9f, 5.8f, 8.1f } };
-        const char* names[] { "Harmonic", "Negative", "Dispersion" };
-        for (int i = 0; i < 3; ++i)
+        const bool coupled = value(root, "reso_modelExtension") > 0.5f;
+        const bool classicActive = !coupled && value(root, "reso_classicDispersion") > 0.5f;
+        const float position = value(root, "reso_combMode") * 2.0f;
+        static constexpr float previews[5][10] { { 1, 2, 3, 4, 5, 6, 7, 8 }, { 1, 3, 5, 7 },
+            { 1, 2.3f, 3.9f, 5.8f, 8.1f }, { 1, 2.03f, 3.1f, 4.19f, 5.31f, 6.45f, 7.61f },
+            { 1, 1.5f, 2, 2.96f, 3.05f, 4, 4.5f, 5, 6, 7.5f } };
+        for (int i = 0; i < 5; ++i)
         {
-            const float weight = std::clamp(1.0f - std::abs(position * 2.0f - static_cast<float>(i)), 0.0f, 1.0f);
-            const float bx = 6.0f + static_cast<float>(i) * 78.0f;
+            const float weight = i == 4 ? static_cast<float>(coupled) : i == 3 ? static_cast<float>(classicActive)
+                : coupled || classicActive ? 0.0f : std::max(0.0f, 1.0f - std::abs(position - static_cast<float>(i)));
+            const float bx = 4.0f + static_cast<float>(i) * 47.2f;
             p.colour(withAlpha(t.reso, 0.35f + 0.65f * weight));
-            for (float r : previews[static_cast<size_t>(i)])
+            for (float r : previews[i])
             {
-                const float lx = bx + 4 + std::log2(r) / 3.1f * 44.0f;
-                p.segment(lx, h - 14, lx, h - 14 - 34.0f / std::sqrt(r), 1.6f, false);
+                if (r == 0.0f) break;
+                const float x = bx + 3.0f + std::log2(r) / 3.1f * 36.0f;
+                p.segment(x, h - 6, x, h - 6 - 34.0f / std::sqrt(r), 1.6f, false);
             }
-            p.text(names[i], bx + 26, h - 3, 8.0f, weight > 0.5f ? t.screenText : t.screenDim, Align::Centre);
         }
-        p.colour(t.master);
-        p.fill(6 + position * 224.0f, 7, 1, 45);
     };
 
     dial("reso_strike", 291, 537, 111);
