@@ -32,7 +32,7 @@ enum class ControlFace { Arc, CompactArc, Morph, Position, Steps, BlendRing, Ble
 class Knob final : public KitFrame
 {
 public:
-    Knob(KitContext&, DesignRect, Binding&, Token accent, ControlFace = ControlFace::Arc, int stations = 0);
+    Knob(KitContext&, DesignRect, Binding&, Token accent, ControlFace = ControlFace::Arc, int stations = 0, bool jumpOnTrack = false);
     void draw(visage::Canvas&) override;
     void mouseDown(const visage::MouseEvent&) override;
     void mouseDrag(const visage::MouseEvent&) override;
@@ -52,6 +52,7 @@ private:
     Token accent_;
     ControlFace face_;
     int stations_ = 0;
+    bool jumpOnTrack_ = false;
     Binding& binding_;
     bool hover_ = false, dragging_ = false, previewActive_ = false, previewFocus_ = false;
     float startX_ = 0, startY_ = 0, startValue_ = 0;

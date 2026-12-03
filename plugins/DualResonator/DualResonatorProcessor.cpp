@@ -1,5 +1,6 @@
 #include "DualResonatorProcessor.h"
 #include "DualResonatorEditor.h"
+#include "dsp/ResochordModel.h"
 
 DualResonatorProcessor::DualResonatorProcessor()
     : AudioProcessor(BusesProperties()
@@ -14,6 +15,7 @@ DualResonatorProcessor::DualResonatorProcessor()
     outputParameter_ = apvts.getRawParameterValue("outputDb");
     bypassParameter_ = apvts.getRawParameterValue("bypass");
     modelPositionParameter_ = apvts.getRawParameterValue("reso_combMode");
+    modelRailParameter_ = apvts.getRawParameterValue("reso_modelPosition");
     classicDispersionParameter_ = apvts.getRawParameterValue("reso_classicDispersion");
     modelExtensionParameter_ = apvts.getRawParameterValue("reso_modelExtension");
     limiterParameter_ = apvts.getRawParameterValue("reso_outGuard");
@@ -54,6 +56,25 @@ juce::AudioProcessorValueTreeState::ParameterLayout DualResonatorProcessor::crea
         juce::ParameterID{"reso_classicDispersion", 1}, "Resochord Classic Dispersion", false));
     params.push_back(std::make_unique<juce::AudioParameterChoice>(
         juce::ParameterID{"reso_modelExtension", 1}, "Resochord Model Extension", juce::StringArray{"Off", "Coupled Strings"}, 0));
+    params.push_back(std::make_unique<juce::AudioParameterFloat>(
+        juce::ParameterID{"reso_modelPosition", 1}, "Resochord Model",
+        juce::NormalisableRange<float>(ms::resochord::useLegacyModel, ms::resochord::lastModel), ms::resochord::useLegacyModel,
+        juce::AudioParameterFloatAttributes().withStringFromValueFunction([](float value, int)
+        {
+            if (value < 0.0f) return juce::String("Legacy automation");
+            const int left = static_cast<int>(value);
+            const auto& names = ms::resochord::modelNames;
+            const float ratio = value - static_cast<float>(left);
+            return left == static_cast<int>(ms::resochord::lastModel) || ratio < 0.005f ? juce::String(names[left])
+                : juce::String(names[left]) + " / " + names[left + 1] + " " + juce::String(ratio, 2);
+        }).withValueFromStringFunction([](const juce::String& text)
+        {
+            if (text.equalsIgnoreCase("Legacy automation")) return ms::resochord::useLegacyModel;
+            const auto& names = ms::resochord::modelNames;
+            for (std::size_t i = 0; i < names.size(); ++i)
+                if (text.trim().equalsIgnoreCase(names[i])) return static_cast<float>(i);
+            return juce::jlimit(ms::resochord::useLegacyModel, ms::resochord::lastModel, text.getFloatValue());
+        })));
     return {params.begin(), params.end()};
 }
 
@@ -401,7 +422,7 @@ void DualResonatorProcessor::getStateInformation(juce::MemoryBlock& destination)
 {
     auto state = apvts.copyState();
     state.setProperty("schemaVersion", 1, nullptr);
-    state.setProperty("dspRevision", 13, nullptr);  // Global MIDI excitation and independent pitch
+    state.setProperty("dspRevision", 14, nullptr);  // Five-model rail and merged Even
     const auto preferences = getEditorPreferences();
     juce::ValueTree editor("EDITOR_UI");
     editor.setProperty("skin", preferences.skin, nullptr);
@@ -433,7 +454,7 @@ void DualResonatorProcessor::getPresetInformation(juce::MemoryBlock& destination
 {
     auto state = apvts.copyState();
     state.setProperty("schemaVersion", 1, nullptr);
-    state.setProperty("dspRevision", 13, nullptr);  // Global MIDI excitation and independent pitch
+    state.setProperty("dspRevision", 14, nullptr);  // Five-model rail and merged Even
     if (auto xml = state.createXml()) copyXmlToBinary(*xml, destination);
 }
 
@@ -466,7 +487,7 @@ bool DualResonatorProcessor::restoreState(const void* data, int size, bool resto
                  "reso_shimmer", "reso_chordTable", "reso_detuneSens", "reso_outGuard", "reso_bow", "reso_bowPressure",
                  "modal_hammer", "modal_hardness", "modal_hitY", "modal_exciter", "modal_excPitch", "modal_velBright",
                  "exciter_audio_when_midi", "exciter_target", "exciter_articulation", "reso_classicDispersion",
-                 "reso_modelExtension",
+                 "reso_modelExtension", "reso_modelPosition",
                  "modal_stretch", "modal_stereo", "modal_tension",
                  "routing", "bridge", "bodyGain"})
                 if (!state.getChildWithProperty("id", id).isValid())
@@ -476,17 +497,26 @@ bool DualResonatorProcessor::restoreState(const void* data, int size, bool resto
                     juce::ValueTree parameter("PARAM");
                     parameter.setProperty("id", id, nullptr);
                     if (auto* ap = apvts.getParameter(id))
-                        parameter.setProperty("value", ap->getDefaultValue(), nullptr);
+                        parameter.setProperty("value", ap->convertFrom0to1(ap->getDefaultValue()), nullptr);
                     else
                         parameter.setProperty("value", 0.0f, nullptr);
                     state.addChild(parameter, -1, nullptr);
                 }
+            const int revision = static_cast<int>(state.getProperty("dspRevision", 0));
+            if (revision < 14)
+            {
+                auto air = state.getChildWithProperty("id", "reso_exciteAir");
+                auto even = state.getChildWithProperty("id", "reso_evenLevel");
+                even.setProperty("value", std::max(static_cast<float>(air.getProperty("value", 0.0f)),
+                                                   static_cast<float>(even.getProperty("value", 0.0f))), nullptr);
+                air.setProperty("value", 0.0f, nullptr);
+            }
             // 0.6.21 sub-mode merge: old {0 Modal,1 Sympathetic,2 Inharmonic,3 Grid}
             // maps to new {0 Modal,1 Strings,2 Grid}. Only legacy states
             // (dspRevision < 12) are migrated; new states are already in the
             // merged numbering.
             auto sub = state.getChildWithProperty("id", "modal_subMode");
-            if (sub.isValid() && static_cast<int>(state.getProperty("dspRevision", 0)) < 12)
+            if (sub.isValid() && revision < 12)
             {
                 const int legacy = (int) (double) sub.getProperty("value", 0.0f);
                 const int mapped = legacy <= 1 ? legacy : legacy == 2 ? 1 : 2;

@@ -132,11 +132,8 @@ bool VisageView::saveSnapshotPng(const ShellInfo& info, const ShellLive& live, c
         put("reso_c" + n + "Lv", "LEVEL", lv[s], std::to_string(static_cast<int>(lv[s] * 100.0f + 0.5f)) + "%");
         put("reso_det" + n, "Detune", 0.49f, det[s]).withRange(-100, 100);
     }
-    put("reso_combMode", "STRING MODEL", 0.2f, "Harmonic / Negative 0.40");
-    put("reso_classicDispersion", "Classic Dispersion", 0.0f);
-    put("reso_modelExtension", "Model extension", 0.0f).withChoices({"Off", "Coupled Strings"}, 0);
+    put("reso_modelPosition", "String model", 0.92f, "Prepared / Coupled 0.68").withRange(0, 4);
     put("reso_strike", "STRIKE", 0.35f, "0.35");
-    put("reso_exciteAir", "AIR", 0.2f, "0.20");
     put("reso_bow", "BOW", 0.0f, "0.00");
     put("reso_bowPressure", "PRESSURE", 0.5f, "0.50");
     put("reso_softness", "SOFTNESS", 0.45f, "0.45");
@@ -144,7 +141,6 @@ bool VisageView::saveSnapshotPng(const ShellInfo& info, const ShellLive& live, c
     put("reso_evenLevel", "EVEN", 0.3f, "0.30");
     put("reso_shimmer", "SHIMMER", 0.6f, "0.60");
     put("reso_outputPosition", "PICKUP", 0.18f, "0.18");
-    put("reso_tilt", "Tilt", 0.6f, "+0.20").withRange(-1, 1);
     put("reso_combSpread", "SPREAD", 0.7f, "0.70");
     // Board 02 uses the same bindings as the live ModalSynth page, including its disabled states.
     const bool modal = info.modalModel == 0, grid = info.modalModel == 2;

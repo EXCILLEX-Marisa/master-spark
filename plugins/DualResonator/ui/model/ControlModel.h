@@ -55,7 +55,8 @@ public:
 
     // ---- values -------------------------------------------------------------------------
     double value() const;                 // physical (denormalised) value
-    float normalised() const { return parameter_.getValue(); }
+    float normalised() const;
+    bool usesModelRail() const { return id_ == "reso_modelPosition"; }
     juce::String displayText() const;     // the readout text, e.g. "-7.2 dB", "Membrane / Bell 0.37"
     double doubleClickDefault() const;    // physical default value restored by double-click
     juce::String tooltip() const;         // functional help; never a bare range

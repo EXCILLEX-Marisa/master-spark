@@ -1,4 +1,5 @@
 #include "Resochord.h"
+#include "ResochordModel.h"
 #include <cmath>
 
 // ============================================================================
@@ -153,43 +154,32 @@ float smoothModelAmount(float x) noexcept
 }
 }
 
-void Resochord::setModelPosition(float position, bool classicDispersion, bool coupledStrings) noexcept
+void Resochord::setModelPosition(float position) noexcept
 {
     continuousModel = true;
-    modelPosition.setTargetValue(std::isfinite(position) ? std::clamp(position, 0.0f, 2.0f) : 0.0f);
-    classicDispersionMix.setTargetValue(classicDispersion && !coupledStrings ? 1.0f : 0.0f);
-    if (coupledStrings && coupledStringsMix.getTargetValue() == 0.0f && coupledStringsMix.getCurrentValue() == 0.0f)
-        ++coupledGeneration;
-    coupledStringsMix.setTargetValue(coupledStrings ? 1.0f : 0.0f);
+    modelPosition.setTargetValue(std::isfinite(position) ? std::clamp(position, 0.0f, ms::resochord::lastModel) : 0.0f);
 }
 
 void Resochord::skipModelMorph(int samples) noexcept
 {
-    modelPosition.skip(samples);
-    classicDispersionMix.skip(samples);
-    coupledStringsMix.skip(samples);
+    if (modelPosition.skip(samples) <= 3.0f) coupledAmount = 0.0f;
     modelControlPhase = 0;
 }
 
 void Resochord::advanceModelMorph(bool snap) noexcept
 {
     const float position = modelPosition.getNextValue();
-    const float classicMix = classicDispersionMix.getNextValue();
-    const float nextCoupledAmount = coupledStringsMix.getNextValue();
+    const float nextCoupledAmount = smoothModelAmount(std::max(0.0f, position - 3.0f));
     if (nextCoupledAmount != coupledAmount)
     {
+        if (coupledAmount == 0.0f) ++coupledGeneration;
         coupledAmount = nextCoupledAmount;
         bridgeAcross = 0.23f * coupledAmount;
         bridgeThrough = std::sqrt(1.0f - bridgeAcross * bridgeAcross);
     }
-    const float uncoupled = 1.0f - coupledAmount;
-    const float originalMix = uncoupled * (1.0f - classicMix);
-    const float originalDispersion = smoothModelAmount(std::max(0.0f, position - 1.0f));
-    // Use the original one-pole allpass with a shallower blend into the
-    // positive feedback loop. Leave its phase shift uncompensated at Classic.
-    constexpr float classicDispersionDepth = 0.35f;
-    negativeAmount = originalMix * smoothModelAmount(1.0f - std::abs(position - 1.0f));
-    dispersionAmount = uncoupled * std::lerp(originalDispersion, classicDispersionDepth, classicMix);
+    negativeAmount = smoothModelAmount(std::max(0.0f, 1.0f - std::abs(position - 1.0f)));
+    dispersionAmount = smoothModelAmount(std::max(0.0f, 1.0f - std::abs(position - 2.0f)));
+    preparedAmount = smoothModelAmount(std::max(0.0f, 1.0f - std::abs(position - 3.0f)));
     if (modelControlPhase == 0)
     {
         modelCoefficientsMoving = false;
@@ -207,9 +197,7 @@ void Resochord::advanceModelMorph(bool snap) noexcept
             const float period = getPitchTransitionDelay(comb);
             const float a = std::clamp(0.18f + comb.radiance * 0.45f + feedbackTilt * 0.12f,
                                        0.05f, 0.72f);
-            if (comb.morphPeriod == period && comb.morphDispersion == originalDispersion
-                && comb.morphClassicMix == classicMix && comb.morphCoupledMix == coupledAmount
-                && comb.morphCoefficient == a)
+            if (comb.morphPeriod == period && comb.morphDispersion == dispersionAmount && comb.morphCoefficient == a)
             {
                 comb.morphDelayStep = 0.0f;
                 comb.morphLossStep = 0.0f;
@@ -217,14 +205,12 @@ void Resochord::advanceModelMorph(bool snap) noexcept
             }
 
             comb.morphPeriod = period;
-            comb.morphDispersion = originalDispersion;
-            comb.morphClassicMix = classicMix;
-            comb.morphCoupledMix = coupledAmount;
+            comb.morphDispersion = dispersionAmount;
             comb.morphCoefficient = a;
             comb.morphRotation = std::sqrt(1.0f - a * a);
             comb.morphDelayTarget = 0.0f;
             comb.morphLossTarget = 1.0f;
-            if (originalMix > 0.0f && originalDispersion > 0.0f && originalDispersion < 1.0f)
+            if (dispersionAmount > 0.0f && dispersionAmount < 1.0f)
             {
                 // A(z) = (z^-1 - a)/(1 - a*z^-1). Keep the legacy endpoint's
                 // phase delay and correct the curvature of the intermediate mix.
@@ -234,12 +220,12 @@ void Resochord::advanceModelMorph(bool snap) noexcept
                 const double denominator = 1.0 + a * a - 2.0 * a * c;
                 const double real = ((1.0 + a * a) * c - 2.0 * a) / denominator;
                 const double imag = -(1.0 - a * a) * sine / denominator;
-                const double blendReal = 1.0 + originalDispersion * (real - 1.0);
-                const double blendImag = originalDispersion * imag;
-                comb.morphDelayTarget = originalMix * static_cast<float>(
-                    (originalDispersion * std::atan2(imag, real) - std::atan2(blendImag, blendReal)) / omega);
+                const double blendReal = 1.0 + dispersionAmount * (real - 1.0);
+                const double blendImag = dispersionAmount * imag;
+                comb.morphDelayTarget = static_cast<float>(
+                    (dispersionAmount * std::atan2(imag, real) - std::atan2(blendImag, blendReal)) / omega);
                 const double magnitude = std::hypot(blendReal, blendImag);
-                comb.morphLossTarget = std::lerp(1.0f, static_cast<float>(1.0 / std::max(0.95, magnitude)), originalMix);
+                comb.morphLossTarget = static_cast<float>(1.0 / std::max(0.95, magnitude));
             }
             if (snap)
             {
@@ -268,8 +254,6 @@ void Resochord::prepare(double sampleRate, int maxBlockSize)
     currentSampleRate = sampleRate > 0.0 ? sampleRate : 44100.0;
     currentBlockSize = std::max(1, maxBlockSize);
     modelPosition.reset(currentSampleRate, 0.020);
-    classicDispersionMix.reset(currentSampleRate, 0.020);
-    coupledStringsMix.reset(currentSampleRate, 0.025);
 
     // 20 Hz must remain representable even at 192 kHz.  Allocation happens
     // only here, never from process() or a parameter setter.
@@ -306,6 +290,7 @@ void Resochord::prepare(double sampleRate, int maxBlockSize)
     stringDcG = tptCoefficient(std::min(2.0f, static_cast<float>(currentSampleRate) * 0.01f));
     companionLowpassG = tptCoefficient(std::min(5400.0f, static_cast<float>(currentSampleRate) * 0.35f));
     companionDampingDelay = 0.5f * (1.0f / companionLowpassG - 1.0f);
+    preparedLowpassG = tptCoefficient(std::min(1800.0f, static_cast<float>(currentSampleRate) * 0.25f));
     buzzHighpassG = tptCoefficient(std::min(350.0f, static_cast<float>(currentSampleRate) * .2f));
     bowFrictionG = tptCoefficient(std::min(6000.0f, static_cast<float>(currentSampleRate) * .4f));
     strikeHighpassG = tptCoefficient(std::min(400.0f, static_cast<float>(currentSampleRate) * .2f));
@@ -351,6 +336,7 @@ void Resochord::prepare(double sampleRate, int maxBlockSize)
         initialisePitchState(comb);
         comb.companionHistory.fill(0);
         comb.companionDamping.fill(0.0f);
+        comb.preparedDamping.fill(0.0f);
         comb.companionGeneration = coupledGeneration;
         if (!comb.feedbackCalibrationValid)
             calibrateLegacyFeedback(comb);
@@ -409,8 +395,6 @@ void Resochord::reset()
         updateStringDelay(comb);
     }
     modelPosition.setCurrentAndTargetValue(modelPosition.getTargetValue());
-    classicDispersionMix.setCurrentAndTargetValue(classicDispersionMix.getTargetValue());
-    coupledStringsMix.setCurrentAndTargetValue(coupledStringsMix.getTargetValue());
     modelControlPhase = 0;
     if (continuousModel)
     {
@@ -1047,6 +1031,18 @@ float Resochord::processCombSample(CombFilter& comb, int combIdx, int channel,
         feedbackSignal = y;
     }
 
+    float preparedContact = 0.0f;
+    if (preparedAmount > 0.0f)
+    {
+        // A lossy contact absorbs the circulating string energy. Its fast
+        // component is heard at the pickup as a short, separate knock.
+        const float damped = tptLowpass(feedbackSignal, preparedLowpassG, comb.preparedDamping[channel]);
+        preparedContact = feedbackSignal - damped;
+        feedbackSignal = std::lerp(feedbackSignal, 0.74f * damped, preparedAmount);
+    }
+    else
+        comb.preparedDamping[channel] = 0.0f;
+
     // String Loop f0-loss compensation (see updateStringCoefficients): repay
     // the TPT lowpass + DC blocker attenuation at the fundamental so the
     // calibrated T60 holds. Blended by the loop mix and clamped to the
@@ -1207,6 +1203,11 @@ float Resochord::processCombSample(CombFilter& comb, int combIdx, int channel,
     }
     if (coupledAmount > 0.0f)
         positionedOutput = std::lerp(positionedOutput, 0.75f * positionedOutput + 1.8f * companionPickup, coupledAmount);
+    if (preparedAmount > 0.0f)
+    {
+        const float reflected = readCubicOffset(buf, static_cast<int>(writeIndex), std::max(2.0f, 0.37f * positionSpan));
+        positionedOutput += preparedAmount * (0.65f * preparedContact - 0.55f * reflected);
+    }
     float buzzColour = 0.0f;
     const float magnitude = std::min(1.0f, std::fabs(stringDelayed) * 4.0f);
     auto& envelope = comb.buzzEnvelope[channel];
@@ -1244,7 +1245,15 @@ float Resochord::processCombSample(CombFilter& comb, int combIdx, int channel,
             motion = comb.motionCache;
         }
         float tapFrac = std::fabs(0.5f - (0.5f + motion) * amp);
-        if (experimentalPickupLimit_)
+        if (currentSoftMix > 0.0f)
+        {
+            // Approach the shallower, ring-level-driven pickup documented in
+            // RHI-RE-001. Keep the pickup centre and Shimmer phase unchanged.
+            const float softDepth = 0.10f * (1.0f - 0.8f * loopGain) * envelope;
+            const float depth = std::lerp(amp, softDepth, currentSoftMix);
+            tapFrac = std::fabs(0.5f - 0.5f * amp - motion * depth);
+        }
+        else if (experimentalPickupLimit_)
         {
             // R-A: reduce output-tap velocity and avoid the full-depth cusp.
             // Feedback, loop delay and static pickup centre remain unchanged.

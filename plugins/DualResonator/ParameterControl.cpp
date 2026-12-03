@@ -54,7 +54,21 @@ ParameterControl::ParameterControl(juce::AudioProcessorValueTreeState& state, ms
         slider_.onValueChange = [this] { updateReadout(); };
         addAndMakeVisible(slider_);
         addAndMakeVisible(readout_);
-        sliderAttachment_ = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(state, id, slider_);
+        if (model_.usesModelRail())
+        {
+            slider_.setRange(0.0, model_.parameter().getNormalisableRange().end);
+            slider_.onDragStart = [this] { railGesture_ = true; model_.beginGesture(); };
+            slider_.onDragEnd = [this] { railGesture_ = false; model_.endGesture(); };
+            slider_.onValueChange = [this]
+            {
+                if (!railGesture_) model_.beginGesture();
+                model_.setNormalised(static_cast<float>(slider_.valueToProportionOfLength(slider_.getValue())));
+                if (!railGesture_) model_.endGesture();
+                updateReadout();
+            };
+        }
+        else
+            sliderAttachment_ = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(state, id, slider_);
         slider_.setDoubleClickReturnValue(true, model_.doubleClickDefault());
         addChildComponent(editor_);
         editor_.onCommit = [this](const juce::String& value) { return commitText(value); };
@@ -81,7 +95,12 @@ void ParameterControl::applyStyle()
     appliedStyle_ = style;
     readout_.getProperties().set("alignRight", style == Style::Channel);
     readout_.getProperties().set("fontSize", style == Style::Frequency ? 17.0f : style == Style::Macro ? 18.0f : 13.0f);
-    if (sliderAttachment_)
+    if (model_.usesModelRail())
+    {
+        slider_.setSliderStyle(juce::Slider::LinearHorizontal);
+        updateReadout();
+    }
+    else if (sliderAttachment_)
     {
         slider_.setSliderStyle(style == Style::Macro ? juce::Slider::RotaryHorizontalVerticalDrag
             : style == Style::Fader ? juce::Slider::LinearVertical : juce::Slider::LinearHorizontal);
@@ -116,6 +135,11 @@ void ParameterControl::syncFromModel()
     {
         rebuildChoices();
         combo_.setSelectedId(model_.selectedChoiceId(), juce::dontSendNotification);
+    }
+    if (model_.usesModelRail() && !railGesture_ && slider_.getValue() != model_.value())
+    {
+        slider_.setValue(model_.value(), juce::dontSendNotification);
+        updateReadout();
     }
 }
 
@@ -211,7 +235,7 @@ void ParameterControl::resized()
 
 void ParameterControl::beginEdit()
 {
-    if (!sliderAttachment_ || !model_.isEnabled() || !isEnabled()) return;
+    if ((!sliderAttachment_ && !model_.usesModelRail()) || !model_.isEnabled() || !isEnabled()) return;
     editing_ = true;
     model_.clearInputError();
     readout_.setVisible(false);
@@ -223,7 +247,7 @@ void ParameterControl::beginEdit()
 
 bool ParameterControl::commitText(const juce::String& input)
 {
-    if (!sliderAttachment_ || !isEnabled()) return false;
+    if ((!sliderAttachment_ && !model_.usesModelRail()) || !isEnabled()) return false;
     if (!model_.commitText(input))
     {
         if (editing_) editor_.focusAndSelectAll();

@@ -1,4 +1,5 @@
 #include "DualResonatorProcessor.h"
+#include "dsp/ResochordModel.h"
 
 namespace
 {
@@ -192,7 +193,6 @@ void DualResonatorProcessor::cacheResochordParameters()
 {
     resochordParameters_[crossFb] = apvts.getRawParameterValue("reso_crossFb");
     resochordParameters_[combLink] = apvts.getRawParameterValue("reso_combLink");
-    resochordParameters_[tilt] = apvts.getRawParameterValue("reso_tilt");
     resochordParameters_[combSpread] = apvts.getRawParameterValue("reso_combSpread");
     resochordParameters_[combMode] = apvts.getRawParameterValue("reso_combMode");
     resochordParameters_[strike] = apvts.getRawParameterValue("reso_strike");
@@ -243,7 +243,6 @@ void DualResonatorProcessor::cacheResochordParameters()
     resochordParameters_[oct] = apvts.getRawParameterValue("reso_oct");
     resochordParameters_[softness] = apvts.getRawParameterValue("reso_softness");
     resochordParameters_[outputPosition] = apvts.getRawParameterValue("reso_outputPosition");
-    resochordParameters_[exciteAir] = apvts.getRawParameterValue("reso_exciteAir");
     resochordParameters_[stringLoop] = apvts.getRawParameterValue("reso_stringLoop");
     resochordParameters_[buzz] = apvts.getRawParameterValue("reso_buzz");
     resochordParameters_[evenLevel] = apvts.getRawParameterValue("reso_evenLevel");
@@ -259,14 +258,15 @@ void DualResonatorProcessor::cacheResochordParameters()
 void DualResonatorProcessor::syncResochordParameters()
 {
     auto& engine = resochord_;
-    engine.setModelPosition(modelPositionParameter_->load(std::memory_order_relaxed),
-                            classicDispersionParameter_->load(std::memory_order_relaxed) > 0.5f,
-                            modelExtensionParameter_->load(std::memory_order_relaxed) == 1.0f);
+    engine.setModelPosition(ms::resochord::resolveModel(modelRailParameter_->load(std::memory_order_relaxed),
+        modelPositionParameter_->load(std::memory_order_relaxed), classicDispersionParameter_->load(std::memory_order_relaxed) > 0.5f,
+        modelExtensionParameter_->load(std::memory_order_relaxed) == 1.0f));
     engine.setDryWet(1.0f);
-    engine.setExciteAir(resochordValue(exciteAir));
+    const float even = resochordValue(evenLevel);
+    engine.setExciteAir(even);
     engine.setStringLoop(resochordValue(stringLoop) > 0.5f);
     engine.setBuzz(resochordValue(buzz));
-    engine.setEvenLevel(resochordValue(evenLevel));
+    engine.setEvenLevel(even);
     engine.setShimmer(resochordValue(shimmer));
     engine.setChordTable(static_cast<int>(resochordValue(chordTable)));
     engine.setStringDetuneSensitivity(resochordValue(detuneSens));
@@ -315,7 +315,6 @@ void DualResonatorProcessor::syncResochordParameters()
     engine.setCombLevel(5, resochordValue(c6Lv));
     engine.setActiveCombCount(lastEnabled);
     engine.setLinkEnabled(resochordValue(combLink) > 0.5f);
-    engine.setFeedbackTilt(resochordValue(tilt));
     engine.setCombSpread(resochordValue(combSpread));
     engine.setStrike(resochordValue(strike));
     engine.setScaleMode(static_cast<Resochord::ScaleMode>(static_cast<int>(resochordValue(scMode))));

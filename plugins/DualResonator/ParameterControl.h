@@ -49,5 +49,6 @@ private:
     Style appliedStyle_;
     int choiceRevision_ = -1;
     bool editing_ = false;
+    bool railGesture_ = false;
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(ParameterControl)
 };

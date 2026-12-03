@@ -1,5 +1,6 @@
 #include "ControlModel.h"
 #include "dsp/ModalSynth.h"
+#include "dsp/ResochordModel.h"
 
 #include <cmath>
 #include <cstdlib>
@@ -31,7 +32,19 @@ bool ControlModel::chordMenu() const
     return id_ == "reso_scType" && state_.getRawParameterValue("reso_scMode")->load() == 2.0f;
 }
 
-double ControlModel::value() const { return parameter_.convertFrom0to1(parameter_.getValue()); }
+double ControlModel::value() const
+{
+    const float value = parameter_.convertFrom0to1(parameter_.getValue());
+    if (!usesModelRail() || value >= 0.0f) return value;
+    return ms::resochord::resolveModel(value, state_.getRawParameterValue("reso_combMode")->load(),
+        state_.getRawParameterValue("reso_classicDispersion")->load() > 0.5f,
+        state_.getRawParameterValue("reso_modelExtension")->load() == 1.0f);
+}
+
+float ControlModel::normalised() const
+{
+    return usesModelRail() ? static_cast<float>(value()) / ms::resochord::lastModel : parameter_.getValue();
+}
 
 juce::String ControlModel::displayText() const
 {
@@ -39,12 +52,7 @@ juce::String ControlModel::displayText() const
     const double v = value();
     if (id_ == "blend")
         return juce::String(juce::roundToInt((1.0 - v) * 100.0)) + "% R / " + juce::String(juce::roundToInt(v * 100.0)) + "% M";
-    if (id_ == "reso_combMode")
-    {
-        if (state_.getRawParameterValue("reso_modelExtension")->load() == 1.0f) return "Coupled Strings";
-        return state_.getRawParameterValue("reso_classicDispersion")->load() > 0.5f
-            ? juce::String("Classic Dispersion") : parameter_.getText(parameter_.convertTo0to1(static_cast<float>(v)), 128);
-    }
+    if (usesModelRail()) return parameter_.getText(parameter_.convertTo0to1(static_cast<float>(v)), 128);
     if (id_ == "modal_shape" || id_ == "modal_mat")
     {
         const bool shape = id_ == "modal_shape";
@@ -67,7 +75,10 @@ juce::String ControlModel::displayText() const
     return juce::String(v, 2);
 }
 
-double ControlModel::doubleClickDefault() const { return parameter_.convertFrom0to1(parameter_.getDefaultValue()); }
+double ControlModel::doubleClickDefault() const
+{
+    return usesModelRail() ? 0.0 : parameter_.convertFrom0to1(parameter_.getDefaultValue());
+}
 
 juce::String ControlModel::tooltip() const
 {
@@ -82,9 +93,7 @@ juce::String ControlModel::tooltip() const
     if (id_ == "reso_outGuard") help = "Stereo-linked master sample-peak limiter after Dry/Wet and Output gain. Ceiling -0.3 dBFS, instant attack, 80 ms release, zero lookahead/latency. Not true-peak protection. Bypass returns the original input.";
     if (id_ == "reso_combLink") help = "Use string 1 feedback and damping for all enabled strings. Each string's Level remains independent and editable, including while Link is on.";
     if (id_ == "reso_bow") help = "Adds smooth bowed sustain while external audio is present. Follows input activity and releases after silence; not a permanent noise generator. Pressure controls friction strength in real time.";
-    if (id_ == "reso_combMode") help = "Morph between Harmonic, Negative and Dispersion. Classic Dispersion has its own selector.";
-    if (id_ == "reso_classicDispersion") help = "Classic Dispersion adds a mild pitch and overtone offset to the harmonic string loop.";
-    if (id_ == "reso_modelExtension") help = "Coupled Strings adds a second string a fifth above. Its bridge transfers energy between both strings.";
+    if (usesModelRail()) help = "Morph across Harmonic, Negative, Dispersion, Prepared and Coupled. Prepared has a short contact knock. Coupled adds a companion string a fifth above.";
     if (id_ == "modal_modes") help = "Modal mode count. The engine uses an even effective count.";
     static const std::pair<const char*, const char*> explanations[] {
         {"outputDb", "Master output gain in dB, after Dry/Wet and before Limiter. Raising this also drives the master limiter when it is enabled."},
@@ -94,13 +103,11 @@ juce::String ControlModel::tooltip() const
         {"reso_scType", "Pitch mode chooses this menu's contents: Chord shows chord voicings only; Scale shows scales only. The two selections are remembered independently. Custom (saved) identifies a legacy custom chord without changing its sound."},
         {"reso_detuneSens", "Global structured string detune depth: offsets each string by a different amount for a wider, less perfectly aligned chord. Individual Detune remains in the selected string inspector."},
         {"reso_strike", "Adds a brief, band-limited strike on a new input onset, exciting the strings rather than passing the dry attack through. Top of the range is deliberately stronger; a held note does not keep producing noise."},
-        {"reso_tilt", "Tilts resonator colour toward low frequencies at the left and high frequencies at the right. Centre is neutral; this is not a global output gain."},
         {"reso_combSpread", "Offsets string pickup panning between left and right. Zero keeps the strings centred; higher values widen the resonances, not the dry input."},
-        {"reso_exciteAir", "Adds upper-frequency compensation to the external string excitation. Helps dull sources excite high resonances without boosting the cross-feedback path."},
-        {"reso_softness", "Plasmonic-style soft voice (RHI-RE-001): relaxes the loop/output saturation, removes Buzz nonlinear saturation while keeping its linear moving-pickup high-frequency sparkle, scales per-string excitation with damping, and deepens the even-tail 2/(1+L) levelling. It does not add a fixed low-pass or override Excite Air. Zero is the exact legacy voice."},
+        {"reso_softness", "Softens the string with less loop and pickup saturation, a shallower level-driven Buzz motion and adaptive string levelling."},
         {"reso_outputPosition", "Moves the virtual string pickup position, changing harmonic cancellations and the balance of the resonant tail."},
         {"reso_buzz", "Adds nonlinear buzz texture to the resonant pickup's upper band. Low and low-mid frequencies are protected by the 350 Hz split; this does not add an extra copy of the original attack or feed distortion back into the string."},
-        {"reso_evenLevel", "Adaptive tail levelling: raises quiet decaying resonance relative to loud early resonance. Higher values make sustained details more audible; not a fixed compressor on the dry input."},
+        {"reso_evenLevel", "Levels each string's resonant tail and adds damping-linked high-frequency compensation to the excitation."},
         {"reso_shimmer", "Adds stereo width and a longer tail using the original Shimmer mechanisms: a stronger right-channel Buzz pickup phase offset for decorrelation, a stronger level-linked feedback Swell, and a 6.8 kHz sparkle shelf. Zero is the exact legacy voice."},
         {"reso_bowPressure", "Bowing friction pressure, updated smoothly while audio plays. Works with Bow amount; does not create an always-on noise source when the input is silent."},
         {"modal_freq", "Fundamental tuning of the modal body in Hz. Pitch mode, Root and Scale can quantize it or let MIDI determine the played pitch."},
@@ -153,7 +160,11 @@ juce::String ControlModel::readoutTooltip() const
 }
 
 void ControlModel::beginGesture() { parameter_.beginChangeGesture(); }
-void ControlModel::setNormalised(float v) { parameter_.setValueNotifyingHost(juce::jlimit(0.0f, 1.0f, v)); }
+void ControlModel::setNormalised(float v)
+{
+    const float position = juce::jlimit(0.0f, 1.0f, v);
+    parameter_.setValueNotifyingHost(usesModelRail() ? parameter_.convertTo0to1(position * ms::resochord::lastModel) : position);
+}
 void ControlModel::endGesture() { parameter_.endChangeGesture(); }
 
 void ControlModel::writeWithGesture(juce::RangedAudioParameter& target, float physical)
@@ -165,7 +176,9 @@ void ControlModel::writeWithGesture(juce::RangedAudioParameter& target, float ph
 
 void ControlModel::restoreDefault()
 {
-    if (chordMenu())
+    if (usesModelRail())
+        writeWithGesture(parameter_, 0.0f);
+    else if (chordMenu())
     {
         auto* voicing = state_.getParameter("reso_chordTable");
         voicing->beginChangeGesture();
@@ -198,7 +211,7 @@ bool ControlModel::commitText(const juce::String& input)
     else if (suffix == "s" && id_ == "modal_decay") {}
     else if (!suffix.isEmpty()) valid = false;
     const auto& range = parameter_.getNormalisableRange();
-    valid = valid && std::isfinite(v) && v >= range.start && v <= range.end;
+    valid = valid && std::isfinite(v) && v >= (usesModelRail() ? 0.0f : range.start) && v <= range.end;
     if (!valid)
     {
         inputError_ = true;
@@ -206,13 +219,6 @@ bool ControlModel::commitText(const juce::String& input)
     }
     inputError_ = false;
     writeWithGesture(parameter_, static_cast<float>(v));
-    if (id_ == "reso_combMode")
-    {
-        if (auto& classic = *state_.getParameter("reso_classicDispersion"); classic.getValue() > 0.5f)
-            writeWithGesture(classic, 0.0f);
-        if (auto& extra = *state_.getParameter("reso_modelExtension"); extra.getValue() > 0.0f)
-            writeWithGesture(extra, 0.0f);
-    }
     return true;
 }
 

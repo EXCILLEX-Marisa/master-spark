@@ -56,8 +56,8 @@ void restoreMenu(visage::Frame* source, Binding& binding)
 }
 
 // ---- Knob --------------------------------------------------------------------------------------
-Knob::Knob(KitContext& ctx, DesignRect bounds, Binding& binding, Token accent, ControlFace face, int stations)
-    : KitFrame(ctx, bounds), accent_(accent), face_(face), stations_(stations), binding_(binding)
+Knob::Knob(KitContext& ctx, DesignRect bounds, Binding& binding, Token accent, ControlFace face, int stations, bool jumpOnTrack)
+    : KitFrame(ctx, bounds), accent_(accent), face_(face), stations_(stations), jumpOnTrack_(jumpOnTrack), binding_(binding)
 {
     setAcceptsKeystrokes(true);
 }
@@ -278,6 +278,11 @@ void Knob::mouseDown(const visage::MouseEvent& e)
     startY_ = designY(e);
     startValue_ = clamp01(binding_.normalised());
     binding_.begin();
+    if (jumpOnTrack_ && startY_ <= 16.0f && !e.isShiftDown())
+    {
+        startValue_ = clamp01((startX_ - 4.0f) / (rect_.w - 8.0f));
+        binding_.set(startValue_);
+    }
     redraw();
 }
 

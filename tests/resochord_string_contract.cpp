@@ -450,9 +450,9 @@ void legacy(const juce::File& root, bool freeze) {
         }
     }
 }
-double sineGain(float frequency, float air) {
+double sineGain(float frequency, float even) {
     DualResonatorProcessor p; single(p);
-    set(p, "reso_c1Fb", 0); set(p, "reso_c1Damp", 2000); set(p, "reso_exciteAir", air);
+    set(p, "reso_c1Fb", 0); set(p, "reso_c1Damp", 2000); set(p, "reso_evenLevel", even);
     p.prepareToPlay(48000, 128);
     juce::AudioBuffer<float> audio(2, 128); juce::MidiBuffer midi;
     double sum = 0;
@@ -519,9 +519,9 @@ void enhancementContract() {
     }
     const double high = sineGain(8000, 1) / sineGain(8000, 0);
     const double low = sineGain(200, 1) / sineGain(200, 0);
-    std::cout << "Air at damping 2kHz: low gain=" << low << " high gain=" << high
+    std::cout << "Even at damping 2kHz: low gain=" << low << " high gain=" << high
               << " relative high lift=" << 20 * std::log10(high / low) << " dB\n";
-    require(high > 2 && low < 1 && high / low > 3, "Air brightens excitation with low-band compensation");
+    require(high > 2 && low < 2 && high / low > 3, "Even levels strings and brightens excitation with low-band compensation");
     for (double rate : {44100.0, 48000.0, 96000.0}) {
         for (float frequency : {220.7f, 440.3f, 880.1f}) {
             DualResonatorProcessor p; single(p, frequency);
@@ -540,7 +540,7 @@ void enhancementContract() {
         DualResonatorProcessor small, large; single(small); single(large);
         for (auto* effect : {&small, &large}) {
             set(*effect, "reso_combMode", model);
-            set(*effect, "reso_stringLoop", 1); set(*effect, "reso_exciteAir", 0.7f); set(*effect, "reso_buzz", 0.65f);
+            set(*effect, "reso_stringLoop", 1); set(*effect, "reso_evenLevel", 0.7f); set(*effect, "reso_buzz", 0.65f);
             set(*effect, "reso_bow", bowAmount); set(*effect, "reso_bowPressure", .7f);
             set(*effect, "reso_strike", .6f);
         }
@@ -557,7 +557,7 @@ void enhancementContract() {
             for (int mode = 0; mode < 3; ++mode) {
                 DualResonatorProcessor stressed;
                 set(stressed, "blend", 0); set(stressed, "mix", 1);
-                set(stressed, "reso_stringLoop", 1); set(stressed, "reso_exciteAir", 1); set(stressed, "reso_buzz", 1);
+                set(stressed, "reso_stringLoop", 1); set(stressed, "reso_evenLevel", 1); set(stressed, "reso_buzz", 1);
                 set(stressed, "reso_combMode", static_cast<float>(mode)); set(stressed, "reso_crossFb", 0.1f);
                 set(stressed, "reso_softness", 0.83f); set(stressed, "reso_outputPosition", 0.71f);
                 for (int i = 1; i <= 6; ++i) {
@@ -573,7 +573,7 @@ void enhancementContract() {
                 require(peak < 2, "six-string high-feedback/softness/20Hz/high-rate stress stays bounded");
             }
     DualResonatorProcessor p; single(p);
-    set(p, "reso_exciteAir", 0.65f); set(p, "reso_stringLoop", 1); set(p, "reso_buzz", 0.4f);
+    set(p, "reso_evenLevel", 0.65f); set(p, "reso_stringLoop", 1); set(p, "reso_buzz", 0.4f);
     juce::MemoryBlock saved; p.getStateInformation(saved);
     DualResonatorProcessor restored; restored.setStateInformation(saved.getData(), static_cast<int>(saved.getSize()));
     require(restored.apvts.getRawParameterValue("reso_buzz")->load() == p.apvts.getRawParameterValue("reso_buzz")->load(),
@@ -585,7 +585,7 @@ void enhancementContract() {
     juce::MemoryBlock old; juce::AudioProcessor::copyXmlToBinary(*state.createXml(), old);
     restored.setStateInformation(old.getData(), static_cast<int>(old.getSize()));
     for (const char* id : {"reso_exciteAir", "reso_stringLoop", "reso_buzz", "reso_evenLevel", "reso_shimmer", "reso_chordTable", "reso_detuneSens", "reso_outGuard", "modal_stereo"})
-        require(restored.apvts.getRawParameterValue(id)->load() == restored.apvts.getParameter(id)->getDefaultValue(),
+        require(restored.apvts.getRawParameterValue(id)->load() == restored.apvts.getParameter(id)->convertFrom0to1(restored.apvts.getParameter(id)->getDefaultValue()),
             "old presets explicitly neutralise new controls to their own defaults");
     // Enhanced state restoration also clears BOTH excitation-history taps.
     auto sounded = render(p, 48000, 128, 4096, true); juce::ignoreUnused(sounded);
@@ -647,7 +647,7 @@ void enhancementContract() {
                 set(*q, ("reso_c" + juce::String(i) + "Lv").toRawUTF8(), 1.0f);
             }
             set(*q, "reso_strike", 1.0f); set(*q, "reso_buzz", 0.8f);
-            set(*q, "reso_exciteAir", 0.8f); set(*q, "reso_shimmer", 1.0f);
+            set(*q, "reso_evenLevel", 0.8f); set(*q, "reso_shimmer", 1.0f);
             set(*q, "reso_softness", 0.4f);
         }
         set(guarded, "reso_outGuard", 1.0f);
@@ -1013,9 +1013,9 @@ void demos(const juce::File& root) {
         }
     }
     set(dry, "mix", 0);
-    set(air, "reso_exciteAir", 0.65f);
-    set(strings, "reso_exciteAir", 0.65f); set(strings, "reso_stringLoop", 1);
-    set(full, "reso_exciteAir", 0.65f); set(full, "reso_stringLoop", 1); set(full, "reso_buzz", 0.4f);
+    set(air, "reso_evenLevel", 0.65f);
+    set(strings, "reso_evenLevel", 0.65f); set(strings, "reso_stringLoop", 1);
+    set(full, "reso_evenLevel", 0.65f); set(full, "reso_stringLoop", 1); set(full, "reso_buzz", 0.4f);
     auto input = render(dry, 48000, 128, length, true);
     auto a = render(classic, 48000, 128, length, true);
     auto b = render(air, 48000, 128, length, true);
@@ -1032,7 +1032,7 @@ void demos(const juce::File& root) {
     // A common post-gain makes the quiet synthetic fixture convenient to hear.
     // It preserves all inter-version level matches and leaves >=6 dB headroom.
     writeWav(root.getChildFile("01-classic.wav"), a, listeningGain);
-    writeWav(root.getChildFile("02-air-rms-matched.wav"), b, airMatch * listeningGain);
+    writeWav(root.getChildFile("02-even-rms-matched.wav"), b, airMatch * listeningGain);
     writeWav(root.getChildFile("03-string-rms-matched.wav"), c, stringMatch * listeningGain);
     writeWav(root.getChildFile("04-buzz-rms-matched.wav"), d, fullMatch * listeningGain);
     for (size_t i = 0; i < d.size(); ++i) d[i] = d[i] * fullMatch - a[i];
@@ -1071,6 +1071,6 @@ int main(int argc, char** argv) {
     bowStressContract();
     tailGrowthContract();
     if (argc >= 3) demos(juce::File(argv[2]));
-    std::cout << "PASS: frozen legacy, Air compensation, string pitch, block invariance, state compatibility and reset\n";
+    std::cout << "PASS: frozen legacy, Even compensation, string pitch, block invariance, state compatibility and reset\n";
     return 0;
 }

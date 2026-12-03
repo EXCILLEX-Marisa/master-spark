@@ -1,4 +1,5 @@
 #include "Shell.h"
+#include "dsp/ResochordModel.h"
 
 #include <algorithm>
 #include <cmath>
@@ -87,56 +88,36 @@ private:
 class ModelSelection final : public Binding
 {
 public:
-    ModelSelection(Binding& morph, Binding& classic, Binding& extension)
-        : morph_(morph), classic_(classic), extension_(extension) {}
+    explicit ModelSelection(Binding& morph) : morph_(morph) {}
     float normalised() const override { return morph_.normalised(); }
-    std::string label() const override { return "String model"; }
-    std::string valueText() const override
-    {
-        if (extension_.choiceIndex() == 1) return "Coupled Strings";
-        return classic_.normalised() > 0.5f ? "Classic Dispersion" : morph_.valueText();
-    }
-    std::string help() const override { return "Coupled Strings uses a bridge to exchange energy with a second string a fifth above. The slider morphs the first three models."; }
-    bool enabled() const override { return classic_.enabled(); }
+    std::string label() const override { return morph_.label(); }
+    std::string valueText() const override { return morph_.valueText(); }
+    std::string help() const override { return morph_.help(); }
+    bool enabled() const override { return morph_.enabled(); }
     bool inputError() const override { return morph_.inputError(); }
     void begin() override { morph_.begin(); }
-    void set(float value) override { morph_.set(value); selectExtra(-1); }
+    void set(float value) override { morph_.set(value); }
     void end() override { morph_.end(); }
-    void reset() override { selectChoice(0); }
+    void reset() override { morph_.reset(); }
     void requestTextEdit(DesignRect rect) override { morph_.requestTextEdit(rect); }
-    std::vector<std::string> choices() const override { return { "Harmonic", "Negative", "Dispersion", "Classic", "Coupled" }; }
+    std::vector<std::string> choices() const override
+    {
+        return {resochord::modelNames.begin(), resochord::modelNames.end()};
+    }
     int choiceIndex() const override
     {
-        if (extension_.choiceIndex() == 1) return 4;
-        if (classic_.normalised() > 0.5f) return 3;
-        const float position = morph_.normalised() * 2.0f;
+        const float position = normalised() * resochord::lastModel;
         const auto nearest = std::lround(position);
         return std::abs(position - static_cast<float>(nearest)) < 0.005f ? static_cast<int>(nearest) : -1;
     }
     void selectChoice(int index) override
     {
-        if (index < 3)
-        {
-            morph_.begin(); morph_.set(0.5f * static_cast<float>(index)); morph_.end();
-        }
-        selectExtra(index);
+        begin();
+        set(static_cast<float>(index) / resochord::lastModel);
+        end();
     }
 private:
-    void selectExtra(int model)
-    {
-        if (model == 4 && extension_.choiceIndex() != 1) extension_.selectChoice(1);
-        setClassic(model == 3);
-        if (model != 4 && extension_.choiceIndex() != 0) extension_.selectChoice(0);
-    }
-    void setClassic(bool selected)
-    {
-        const float nextClassic = selected ? 1.0f : 0.0f;
-        if (classic_.normalised() == nextClassic) return;
-        classic_.begin(); classic_.set(nextClassic); classic_.end();
-    }
     Binding& morph_;
-    Binding& classic_;
-    Binding& extension_;
 };
 
 // ---- strings screen -------------------------------------------------------------------------
@@ -468,7 +449,6 @@ void addResochordPage(ShellRoot& root)
     root.addBound<Dropdown>(R, "reso_scType", { 109, 409, 142, 20 }, accent);
     dial("reso_detuneSens", 266, 386, 102);
     root.addBound<Toggle>(R, "reso_combLink", { 400, 391, 74, 24 }, accent);
-    root.addBound<Toggle>(R, "reso_stringLoop", { 400, 416, 74, 24 }, accent);
 
     auto& inspector = root.add<Module>(R, DesignRect { 537, 326, 146, 129 }, "String", accent, Glyph::Strings);
     inspector.titleProvider = [&root] { return "String " + std::to_string(root.info().selectedString + 1); };
@@ -499,28 +479,23 @@ void addResochordPage(ShellRoot& root)
     root.add<Module>(R, DesignRect { 558, 467, 240, 198 }, "Tone", accent, Glyph::Tone);
     root.add<Module>(R, DesignRect { 828, 467, 234, 198 }, "Space", accent, Glyph::Space);
 
-    auto* morph = root.binding("reso_combMode");
-    auto* classic = root.binding("reso_classicDispersion");
-    auto* extension = root.binding("reso_modelExtension");
-    if (morph && classic && extension)
+    if (auto* morph = root.binding("reso_modelPosition"))
     {
-        auto& models = root.own(std::make_unique<ModelSelection>(*morph, *classic, *extension));
+        auto& models = root.own(std::make_unique<ModelSelection>(*morph));
         root.add<Segmented>(R, DesignRect { 22, 550, 236, 28 }, models, accent);
-        root.add<Knob>(R, DesignRect { 23, 590, 230, 47 }, models, accent, ControlFace::Morph, 3);
+        root.add<Knob>(R, DesignRect { 23, 590, 230, 47 }, models, accent, ControlFace::Morph,
+                       static_cast<int>(resochord::modelNames.size()), true);
     }
     addScreen(root, { 22, 491, 236, 54 }).content = [&root](Painter& p, float, float h)
     {
         const auto& t = p.theme();
-        const bool coupled = value(root, "reso_modelExtension") > 0.5f;
-        const bool classicActive = !coupled && value(root, "reso_classicDispersion") > 0.5f;
-        const float position = value(root, "reso_combMode") * 2.0f;
+        const float position = value(root, "reso_modelPosition") * resochord::lastModel;
         static constexpr float previews[5][10] { { 1, 2, 3, 4, 5, 6, 7, 8 }, { 1, 3, 5, 7 },
-            { 1, 2.3f, 3.9f, 5.8f, 8.1f }, { 1, 2.03f, 3.1f, 4.19f, 5.31f, 6.45f, 7.61f },
+            { 1, 2.3f, 3.9f, 5.8f, 8.1f }, { 1, 2, 3, 5.3f },
             { 1, 1.5f, 2, 2.96f, 3.05f, 4, 4.5f, 5, 6, 7.5f } };
         for (int i = 0; i < 5; ++i)
         {
-            const float weight = i == 4 ? static_cast<float>(coupled) : i == 3 ? static_cast<float>(classicActive)
-                : coupled || classicActive ? 0.0f : std::max(0.0f, 1.0f - std::abs(position - static_cast<float>(i)));
+            const float weight = std::max(0.0f, 1.0f - std::abs(position - static_cast<float>(i)));
             const float bx = 4.0f + static_cast<float>(i) * 47.2f;
             p.colour(withAlpha(t.reso, 0.35f + 0.65f * weight));
             for (float r : previews[i])
@@ -532,8 +507,7 @@ void addResochordPage(ShellRoot& root)
         }
     };
 
-    dial("reso_strike", 291, 537, 111);
-    dial("reso_exciteAir", 407, 537, 111);
+    dial("reso_strike", 291, 537, 227);
     dial("reso_bow", 291, 605, 111);
     dial("reso_bowPressure", 407, 605, 111);
     addScreen(root, { 288, 491, 238, 43 }).content = [&root](Painter& p, float w, float h)
@@ -554,6 +528,7 @@ void addResochordPage(ShellRoot& root)
         p.text("Strike / Bow schematic", 6, 12, 9, t.ink2);
     };
 
+    root.addBound<Toggle>(R, "reso_stringLoop", { 714, 468, 80, 21 }, accent);
     dial("reso_softness", 561, 537, 111);
     dial("reso_buzz", 678, 537, 111);
     dial("reso_evenLevel", 561, 605, 111);
@@ -561,34 +536,29 @@ void addResochordPage(ShellRoot& root)
     addScreen(root, { 558, 490, 240, 46 }).content = [&root](Painter& p, float w, float h)
     {
         const auto& t = p.theme();
-        // Indicative response: Tilt (+-6 dB shelves at 500 Hz / 2 kHz), Shimmer sparkle at 6.8 kHz,
-        // Buzz upper band above ~350 Hz, Softness relaxing the top end. Log axis 50 Hz..16 kHz.
-        auto* tiltBinding = root.binding("reso_tilt");
-        const float tilt = tiltBinding ? tiltBinding->normalised() * 2.0f - 1.0f : 0.0f;
-        const float shimmer = value(root, "reso_shimmer"), buzz = value(root, "reso_buzz"), soft = value(root, "reso_softness");
+        // Show the two excitation shelves. Buzz and Softness are time-varying.
+        const float shimmer = value(root, "reso_shimmer"), even = value(root, "reso_evenLevel");
         const auto shelf = [](float f, float fc) { return 1.0f / (1.0f + std::pow(fc / f, 2.0f)); };
         std::vector<float> pts;
         const float mid = h * 0.5f + 2;
         for (int i = 0; i <= 80; ++i)
         {
             const float u = static_cast<float>(i) / 80.0f, f = 50.0f * std::pow(320.0f, u);
-            const float db = 6.0f * tilt * (shelf(f, 2000.0f) - (1.0f - shelf(f, 500.0f)))
-                           + 4.0f * shimmer * shelf(f, 6800.0f) + 2.5f * buzz * shelf(f, 350.0f) - 3.0f * soft * shelf(f, 2400.0f);
+            const float db = 5.0f * even * shelf(f, 2457.6f) + 4.0f * shimmer * shelf(f, 6800.0f);
             pts.push_back(6 + u * (w - 12));
             pts.push_back(mid - db * 2.4f);
         }
         p.colour(t.screenLine);
         p.fill(6, mid, w - 12, 1);
         p.polyline(pts, 1.5f, t.reso);
-        p.text("Tone schematic", 6, 11, 9, t.ink2);
+        p.text("Excitation shelves", 6, 11, 9, t.ink2);
         const char* labels[] { "100", "1k", "10k" };
         const float freqs[] { 100, 1000, 10000 };
         for (int i = 0; i < 3; ++i) p.text(labels[i], 6 + std::log(freqs[i] / 50.0f) / std::log(320.0f) * (w - 12), h - 4, 7.5f, t.screenDim, Align::Centre);
     };
 
     dial("reso_outputPosition", 828, 545, 234, ControlFace::Position);
-    dial("reso_tilt", 948, 605, 110);
-    dial("reso_combSpread", 831, 605, 110);
+    dial("reso_combSpread", 831, 605, 227);
     addScreen(root, { 828, 491, 234, 55 }).content = [&root](Painter& p, float w, float h)
     {
         const auto& t = p.theme();

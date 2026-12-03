@@ -60,7 +60,7 @@ VisageHostComponent::VisageHostComponent(DualResonatorProcessor& processor, ms::
     setInterceptsMouseClicks(false, true);
     const auto onText = [this](ms::model::ControlModel& control, ms::ui::kit::DesignRect rect) { beginTextEdit(control, rect); };
     static const std::map<juce::String, std::string> shortLabels {
-        { "reso_detuneSens", "Detune Sens." }, { "reso_exciteAir", "Air" }, { "reso_bowPressure", "Pressure" },
+        { "reso_detuneSens", "Detune Sens." }, { "reso_bowPressure", "Pressure" },
         { "reso_evenLevel", "Even" }, { "reso_outputPosition", "Pickup" }, { "reso_combSpread", "Spread" },
         { "reso_combLink", "Link" }, { "reso_stringLoop", "Loop" }, { "modal_bright", "Bright" },
         { "modal_stretch", "Struct" }, { "modal_inharm", "Inharm" }, { "modal_excite", "Excite" },

@@ -41,6 +41,11 @@ void ControlModelBinding::begin()
 void ControlModelBinding::set(float normalised)
 {
     if (!active_ || !enabled()) return;   // writes only inside a gesture, so the host always sees begin/end
+    if (model_.usesModelRail())
+    {
+        model_.setNormalised(normalised);
+        return;
+    }
     auto& parameter = model_.parameter();
     // Snap through the parameter's own range (steps, choices) before notifying the host.
     model_.setNormalised(parameter.convertTo0to1(parameter.convertFrom0to1(normalised)));

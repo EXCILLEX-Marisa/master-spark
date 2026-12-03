@@ -310,7 +310,7 @@ void modeMorphContract()
         DualResonatorProcessor processor;
         set(processor, "blend", 0); set(processor, "mix", 1);
         set(processor, "reso_c4On", 1.0f); set(processor, "reso_c5On", 1.0f); set(processor, "reso_c6On", 1.0f);
-        set(processor, "reso_buzz", 0.6f); set(processor, "reso_exciteAir", 0.5f);
+        set(processor, "reso_buzz", 0.6f); set(processor, "reso_evenLevel", 0.5f);
         processor.prepareToPlay(rate, 128);
         juce::MidiBuffer midi;
         const int blockSize = 128;
@@ -318,7 +318,7 @@ void modeMorphContract()
 
         auto renderBlock = [&](float mode)
         {
-            set(processor, "reso_combMode", mode);
+            set(processor, "reso_modelPosition", mode);
             for (int channel = 0; channel < 2; ++channel)
                 for (int sample = 0; sample < blockSize; ++sample)
                     block.setSample(channel, sample, .07f * std::sin(
@@ -331,7 +331,7 @@ void modeMorphContract()
         int stepCount = 0;
         for (int phase = 0; phase <= 600; ++phase)
         {
-            const float mode = phase <= 300 ? phase / 300.0f : 2.0f - (phase - 300) / 300.0f;
+            const float mode = phase <= 300 ? phase / 75.0f : 4.0f - (phase - 300) / 75.0f;
             renderBlock(mode);
             for (int sample = 0; sample < blockSize; ++sample)
             {
@@ -362,17 +362,16 @@ void modeMorphContract()
             }
         }
 
-        for (const char* extension : {"reso_classicDispersion", "reso_modelExtension"})
+        for (const float endpoint : {3.0f, 4.0f})
             for (const float mode : {0.0f, 1.0f, 1.5f, 2.0f})
             {
                 for (int round = 0; round < 30; ++round) renderBlock(mode);
                 float last = block.getSample(0, blockSize - 1);
-                for (const float selected : {1.0f, 0.0f})
+                for (const float selected : {endpoint, mode})
                 {
-                    set(processor, extension, selected);
                     for (int round = 0; round < 30; ++round)
                     {
-                        renderBlock(mode);
+                        renderBlock(selected);
                         for (int sample = 0; sample < blockSize; ++sample)
                         {
                             const float current = block.getSample(0, sample);

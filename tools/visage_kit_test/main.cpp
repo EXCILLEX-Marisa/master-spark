@@ -45,7 +45,7 @@ void resochordPage(KitContext& ctx)
     page["reso_outputPosition"] = std::make_unique<StaticBinding>("PICKUP", 0.18f);
     page["reso_scMode"] = std::make_unique<StaticBinding>("PITCH MODE", 0.0f);
     page["reso_scMode"]->withChoices({ "Free", "Scale", "Chord", "MIDI", "MIDI All" }, 0);
-    page["reso_combMode"] = std::make_unique<StaticBinding>("STRING MODEL", 0.0f);
+    page["reso_modelPosition"] = std::make_unique<StaticBinding>("STRING MODEL", 0.0f);
     int selected = -1;
     ms::ui::ShellCallbacks callbacks;
     callbacks.onSelectString = [&selected](int s) { selected = s; };
@@ -93,6 +93,17 @@ void resochordPage(KitContext& ctx)
     check(handle != nullptr && pickup.begins == 1, "page: pickup handle grabs");
     drag(handle, 170 + 0.5f * 427, 91);
     check(pickup.ends == 1 && std::abs(pickup.normalised() - 0.5f) < 0.02f, "page: pickup handle drag moves the pickup");
+    auto& model = *page["reso_modelPosition"];
+    press(22 + 3.5f * 236 / 5, 565);
+    check(std::abs(model.normalised() - 0.75f) < 0.001f && model.begins == 1 && model.ends == 1,
+          "page: Prepared is the fourth anchor on the model rail");
+    constexpr float modelX = 27 + 0.875f * 222;
+    auto* rail = press(modelX, 597);
+    check(rail != nullptr && std::abs(model.normalised() - 0.875f) < 0.01f,
+          "page: clicking the upper rail jumps to the Prepared/Coupled midpoint");
+    if (rail != nullptr) drag(rail, 249, 597);
+    check(model.normalised() > 0.99f && model.begins == 2 && model.ends == 2,
+          "page: one drag reaches Coupled on the same parameter");
     info.page = ms::ui::Page::Modal;
     root.setInfo(info);
     check(root.hit(26, rowY) == nullptr || root.hit(26, rowY)->designRect().w >= 800, "page: Resochord controls are inert while ModalSynth is shown");
